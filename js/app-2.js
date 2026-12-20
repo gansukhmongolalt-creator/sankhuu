@@ -55,6 +55,10 @@ document.addEventListener('keydown', function (e) {
   if (e.key === 'n' || e.key === 'N') { var t = e.target.tagName; if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT' || $('.ov')) return; if (S.route === 'journal' || S.route === 'dash') { e.preventDefault(); openEntry(); } }
 });
 
+/** Firebase-д зөвхөн эзэмшигч хийх үйлдэл мөн эсэх (бусад орчинд үргэлж зөвшөөрнө) */
+function ownerOK() { return !(window.FB && window.FB.isOwner) || window.FB.isOwner(); }
+var OWNER_NOTE = '👑 Зөвхөн байгууллагын эзэмшигч';
+
 // ---------- Шинэ бичилт / засах ----------
 function openEntry(grp, idx) {
   var d = S.data;
@@ -65,7 +69,9 @@ function openEntry(grp, idx) {
   var st = { date: existing[0] ? existing[0].date : lastDate, doc: existing[0] ? existing[0].doc : '', cp: '',
     lines: existing.length ? existing.map(function (j) { return { desc: j.desc, dt: j.dt, kt: j.kt, amt: j.amt, cp: j.cp, cf: j.cf }; }) : [{ desc: '', dt: '', kt: '', amt: '', cp: '', cf: '' }] };
   var tplOpts = d.templates.map(function (t) { return '<option value="' + esc(t.desc) + '">' + esc(t.cat) + ' · ' + esc(t.dt) + ' → ' + esc(t.kt) + '</option>'; }).join('');
-  var body = (locked ? '<div class="chip err mb">🔒 Энэ баримт хаагдсан үед (' + d.info.lockDate + ') хамаарах тул засах боломжгүй</div>' : '') +
+  var e0 = existing[0] || {}, isMail = function (x) { return String(x || '').indexOf('@') > 0; };
+  var who = existing.length && e0.created ? '<div class="small muted mb">🕓 Бүртгэсэн: ' + esc(e0.created) + (isMail(e0.user) ? ' · ' + esc(e0.user) : '') + (e0.edited ? ' &nbsp;·&nbsp; ✎ Сүүлд зассан: ' + esc(e0.edited) + (isMail(e0.editedBy) ? ' · ' + esc(e0.editedBy) : '') : '') + '</div>' : '';
+  var body = who + (locked ? '<div class="chip err mb">🔒 Энэ баримт хаагдсан үед (' + d.info.lockDate + ') хамаарах тул засах боломжгүй</div>' : '') +
     '<div class="grid g4 mb"><label class="f">Огноо <span class="req">*</span><input class="inp" type="date" id="eDate" value="' + esc(st.date) + '"></label>' +
     '<label class="f">Баримт № <input class="inp ' + (st.doc ? '' : 'auto') + '" id="eDoc" value="' + esc(st.doc) + '" placeholder="Хадгалахад автоматаар"><span class="hint" id="eDocHint"></span></label>' +
     '<label class="f">Харилцагч (бүх мөрөнд) <input class="inp" id="eCp" list="dlCp" placeholder="Сонгох / хайх"></label>' +

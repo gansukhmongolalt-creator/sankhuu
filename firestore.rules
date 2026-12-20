@@ -1,8 +1,10 @@
 rules_version = '2';
-// Санхүүгийн бүртгэл — Firestore аюулгүйн дүрэм
-//  • Байгууллага үүсгэх: зөвхөн OWNER_EMAILS жагсаалтад байгаа Gmail
-//  • Байгууллагын өгөгдөл: гишүүд уншина; «Засах» эрхтэй гишүүн, эзэмшигч бичнэ
-//  • Гишүүн нэмэх: эзэмшигч Gmail-ээр урина → урьсан хүн өөрөө нэгдэнэ (урьсан эрхээрээ)
+// Санхүүгийн бүртгэл — Firestore аюулгүйн дүрэм (v3)
+//  • Байгууллага үүсгэх: зөвхөн ownerEmails() жагсаалтад байгаа Gmail
+//  • Гишүүд уншина; «Засах» эрхтэй гишүүн ба эзэмшигч бичнэ; «Зөвхөн харах» бичихгүй
+//  • Хаасан огноо (🔒): зөвхөн эзэмшигч өөрчилнө; хаагдсан үеийн баримтыг эзэмшигчээс өөр хүн засаж/устгахгүй
+//  • Аудитын бүртгэл: зөвхөн нэмэгдэнэ — хэн ч (эзэмшигч ч) засаж, устгахгүй; «хэн» гэдгийг сервер шалгана
+//  • Баримтын дугаарын тоолуур: зөвхөн өснө
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -17,12 +19,15 @@ service cloud.firestore {
     }
     function org(orgId) { return get(/databases/$(database)/documents/orgs/$(orgId)).data; }
     function isMember(orgId) { return signedIn() && request.auth.uid in org(orgId).memberUids; }
-    function canWrite(orgId) {
-      let o = org(orgId);
+    function ownerOf(o) { return o.owner == request.auth.uid; }
+    function writerOf(o) {
       return signedIn() && request.auth.uid in o.memberUids
-        && (o.owner == request.auth.uid
-            || o.members.get(request.auth.uid, {}).get('role', 'viewer') in ['editor', 'member']);
+        && (ownerOf(o) || o.members.get(request.auth.uid, {}).get('role', 'viewer') in ['editor', 'member']);
     }
+    function canWrite(orgId) { return writerOf(org(orgId)); }
+    function isOwner(orgId) { return signedIn() && ownerOf(org(orgId)); }
+    // Баримтын хамгийн эрт огноо хаасан огнооноос хойш байвал «нээлттэй»
+    function openDoc(o, d) { return o.get('lockDate', '') == '' || d.get('minDate', '') > o.get('lockDate', ''); }
 
     match /orgs/{orgId} {
       allow read: if signedIn() && (request.auth.uid in resource.data.memberUids
@@ -53,9 +58,54 @@ service cloud.firestore {
 
       allow delete: if signedIn() && request.auth.uid == resource.data.owner;
 
-      match /{document=**} {
+      // Лавлах хүснэгтийн мөрүүд (данс, загвар, харилцагч, эхний үлдэгдэл…)
+      match /rows/{id} {
         allow read: if isMember(orgId);
         allow write: if canWrite(orgId);
+      }
+
+      // Журнал: нэг баримт = нэг document; хаагдсан үеийнхийг зөвхөн эзэмшигч
+      match /journal/{grp} {
+        allow read: if isMember(orgId);
+        allow create: if writerOf(org(orgId)) && (ownerOf(org(orgId)) || openDoc(org(orgId), request.resource.data));
+        allow update: if writerOf(org(orgId)) && (ownerOf(org(orgId))
+                         || (openDoc(org(orgId), request.resource.data) && openDoc(org(orgId), resource.data)));
+        allow delete: if writerOf(org(orgId)) && (ownerOf(org(orgId)) || openDoc(org(orgId), resource.data));
+      }
+
+      // Ерөнхий мэдээлэл, тохиргоо: хаасан огноог зөвхөн эзэмшигч өөрчилнө
+      match /kv/{key} {
+        allow read: if isMember(orgId);
+        allow create, update: if isOwner(orgId)
+          || (canWrite(orgId) && (key != 'info'
+              || request.resource.data.get('lockDate', '') == org(orgId).get('lockDate', '')));
+        allow delete: if isOwner(orgId) || (canWrite(orgId) && key != 'info');
+      }
+
+      // Баримтын дугаарын тоолуур: зөвхөн өснө
+      match /counters/{key} {
+        allow read: if isMember(orgId);
+        allow create: if canWrite(orgId) && request.resource.data.n is int && request.resource.data.n > 0;
+        allow update: if canWrite(orgId) && request.resource.data.n is int && request.resource.data.n > resource.data.n;
+        allow delete: if false;
+      }
+
+      // Аудит: зөвхөн нэмнэ, хэн гэдэг нь нэвтэрсэн имэйлтэй таарна, цагийг сервер тавина
+      match /audit/{id} {
+        allow read: if isMember(orgId);
+        allow create: if canWrite(orgId)
+          && request.resource.data.keys().hasOnly(['j', 'by', 'at', 'legacy'])
+          && request.resource.data.by == myEmail()
+          && request.resource.data.at == request.time
+          && request.resource.data.j is string && request.resource.data.j.size() < 4000;
+        allow update, delete: if false;
+      }
+
+      // Хуучин бүтэц (tables/*): уншина; шилжүүлэлтийн үед устгана
+      match /tables/{id} {
+        allow read: if isMember(orgId);
+        allow delete: if canWrite(orgId);
+        allow create, update: if false;
       }
     }
   }
