@@ -3,4 +3,4 @@
 window.FIREBASE_CONFIG = null;
 
 // Байгууллага үүсгэх эрхтэй Gmail (firestore.rules доторх ownerEmails()-тэй ижил байна)
-window.OWNER_EMAILS = ['gansukh1114@gmail.com'];
+window.OWNER_EMAILS = ['gansukh1114@gmail.com', 'gansukhmongolalt@gmail.com'];
