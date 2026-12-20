@@ -153,12 +153,15 @@ function makeApi(store, SEED, Engine) {
       var data = { accounts: accounts }, pref = 'ЖБ';
       for (var i = 0; i < lines.length; i++) { var pp = Engine.docPrefix(data, lines[i].dt, lines[i].kt); if (pp !== 'ЖБ') { pref = pp; break; } }
       doc = nextDoc(pref);
+      if (store.claim) store.claim(grp, doc);
       journal = store.get('journal');
     }
-    var user = store.user(), t = now();
+    var user = store.user(), t = now(), creator = old[0] ? (old[0].user || '') : user, created0 = old[0] ? old[0].created : t;
     var rows = lines.map(function (l, i) {
       var prev = old[i];
-      return { id: prev ? prev.id : uid(), date: l.date, doc: doc, desc: l.desc, dt: l.dt, kt: l.kt, amt: l.amt, cp: l.cp, cf: l.cf, grp: grp, created: prev ? prev.created : t, user: user };
+      var r = { id: prev ? prev.id : uid(), date: l.date, doc: doc, desc: l.desc, dt: l.dt, kt: l.kt, amt: l.amt, cp: l.cp, cf: l.cf, grp: grp, created: prev ? prev.created : created0, user: prev ? (prev.user || creator) : creator };
+      if (old.length) { r.edited = t; r.editedBy = user; }
+      return r;
     });
     if (old.length) {
       // Байрыг нь хадгалж солих
@@ -197,6 +200,7 @@ function makeApi(store, SEED, Engine) {
       if (!dd) { dd = { prefix: pref, name: pref, digits: 4, last: 0 }; docs.push(dd); }
       var doc = pref + '-' + ('000000' + last[pref]).slice(-(+dd.digits || 4));
       var grp = uid();
+      if (store.claim) store.claim(grp, doc);
       lines.forEach(function (l) { out.push({ id: uid(), date: l.date, doc: doc, desc: l.desc, dt: l.dt, kt: l.kt, amt: l.amt, cp: l.cp, cf: l.cf, grp: grp, created: t, user: user }); });
     });
     docs.forEach(function (d) { if (last[d.prefix] !== undefined) d.last = last[d.prefix]; });
@@ -261,6 +265,7 @@ function makeApi(store, SEED, Engine) {
     if (!c.code) {
       var max = 999999; list.forEach(function (x) { max = Math.max(max, +x.code || 0); });
       c.code = String(max + 1);
+      if (store.claimCp) store.claimCp(c.code);
       list.push(c);
     } else {
       var f = false; list = list.map(function (x) { if (String(x.code) === String(c.code)) { f = true; return c; } return x; });
