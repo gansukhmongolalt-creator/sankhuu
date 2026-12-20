@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta name="description" content="Санхүүгийн бүртгэл — нягтлан бодох бүртгэлийн веб программ">
+<meta name="theme-color" content="#16324f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E💼%3C/text%3E%3C/svg%3E">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Санхүүгийн бүртгэл</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="busy"></div>
+<div id="app">
+  <aside id="side">
+    <div class="logo"><b>💼 Санхүүгийн бүртгэл</b><span>НББОУС · 361-р тушаалын маягт</span></div>
+    <nav id="nav"></nav>
+    <div class="foot">Firebase · GitHub Pages<br>Өгөгдөл таны Firebase-д</div>
+  </aside>
+  <main id="main">
+    <header id="top">
+      <button class="btn ghost" id="menuBtn">☰</button>
+      <div class="org"><b id="orgName">Ачаалж байна…</b><div id="orgSub"></div></div>
+      <div class="chips" id="chips"></div>
+    </header>
+    <section id="view"><div class="muted" style="padding:40px;text-align:center">Ачаалж байна…</div></section>
+  </main>
+</div>
+<datalist id="dlAcc"></datalist>
+<datalist id="dlCp"></datalist>
+<button id="calcBtn" title="Тооны машин">🧮</button>
+<div id="calc" class="hidden">
+  <div class="disp"><div class="ex"></div><div class="res">0</div></div>
+  <div class="keys"></div>
+  <div class="acts"><button class="btn sm" id="calcCopy">📋 Хуулах</button><button class="btn sm pri" id="calcIns">↵ Оруулах</button></div>
+</div>
+<div id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/api.js"></script>
+<script src="js/dbstore.js"></script>
+<script src="js/seed-1.js"></script>
+<script src="js/seed-2.js"></script>
+<script src="js/seed-3.js"></script>
+<script src="js/fireglue.js"></script>
+
+<script src="js/app-1.js"></script>
+<script src="js/app-2.js"></script>
+<script src="js/app-3.js"></script>
+<script src="js/app-4.js"></script>
+
+</body>
+</html>
