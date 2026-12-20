@@ -61,7 +61,7 @@ function gridEditor(B, opts) {
   var q = '';
   function draw() {
     var rows = list.map(function (o, i) { return { o: o, i: i }; }).filter(function (x) { return !q || JSON.stringify(x.o).toLowerCase().indexOf(q) >= 0; });
-    B.innerHTML = '<div class="row mb"><input class="inp" id="gQ" placeholder="🔍 Шүүх" value="' + esc(q) + '" style="max-width:280px">' + (opts.note ? '<span class="small muted">' + opts.note + '</span>' : '') + '<span class="grow"></span>' + (opts.reset ? '<button class="btn" id="gReset">↺ Анхдагч болгох</button>' : '') + '<button class="btn" id="gAdd">＋ Мөр нэмэх</button><button class="btn pri" id="gSave">💾 Хадгалах</button></div>' +
+    B.innerHTML = '<div class="row mb"><input class="inp" id="gQ" placeholder="🔍 Шүүх" value="' + esc(q) + '" style="max-width:280px">' + (opts.note ? '<span class="small muted">' + opts.note + '</span>' : '') + '<span class="grow"></span>' + (opts.reset && ownerOK() ? '<button class="btn" id="gReset">↺ Анхдагч болгох</button>' : '') + '<button class="btn" id="gAdd">＋ Мөр нэмэх</button><button class="btn pri" id="gSave">💾 Хадгалах</button></div>' +
       '<div class="tbl-wrap" style="max-height:calc(100vh - 290px)"><table class="t edit" id="gT"><thead><tr>' + opts.cols.map(function (c) { return '<th style="' + (c.w ? 'min-width:' + c.w + 'px' : '') + '">' + c.label + '</th>'; }).join('') + '<th></th></tr></thead><tbody>' +
       rows.map(function (x) {
         return '<tr data-i="' + x.i + '">' + opts.cols.map(function (c) {
@@ -248,22 +248,26 @@ function setDataFire(B) {
     }).join('') +
     (owner ? '<div class="sec-t mt">📧 Gmail-ээр хандах эрх өгөх</div><div class="row"><input class="inp grow" id="fInv" type="email" placeholder="нэр@gmail.com"><select class="inp" id="fInvR" style="width:170px"><option value="editor">✏ Засах</option><option value="viewer">👁 Зөвхөн харах</option></select><button class="btn pri" id="fInvB">＋ Эрх өгөх</button></div>' +
       '<p class="hint">✏ Засах — журнал бичих, тайлан, тохиргоо · 👁 Зөвхөн харах — тайлан, журнал харах, Excel татах (захирал, аудитор)</p>' +
-      ((od.invites || []).length ? '<div class="mt">' + od.invites.map(function (e) { var r = (od.inviteRoles || {})[e] || 'editor'; return '<div class="row" style="padding:4px 0"><span class="grow small">📩 ' + esc(e) + ' <span class="chip gray">' + F.ROLE_NAMES[r] + '</span> <span class="muted">— нэвтэрч нэгдэхийг хүлээж байна</span></span><button class="btn sm" data-un="' + esc(e) + '">Цуцлах</button></div>'; }).join('') + '</div>' : '') +
+      ((od.invites || []).length ? '<div class="mt">' + od.invites.map(function (e) { var r = (od.inviteRoles || {})[e] || 'editor'; return '<div class="row" style="padding:4px 0"><span class="grow small">📩 ' + esc(e) + ' <span class="chip gray">' + F.ROLE_NAMES[r] + '</span> <span class="muted">— нэвтэрч нэгдэхийг хүлээж байна</span></span><button class="btn sm" data-msg="' + esc(e) + '" title="Тэр хүнд илгээх мессежийг хуулна">📋 Мессеж хуулах</button><button class="btn sm" data-un="' + esc(e) + '">Цуцлах</button></div>'; }).join('') + '</div>' : '') +
       '<p class="hint mt">Урьсан хүн энэ сайт руу орж тэр имэйлээрээ нэвтэрмэгц «Нэгдэх» товч гарч ирнэ. Сайтын холбоос: <b>' + esc(location.origin + location.pathname) + '</b></p>' : '') +
     '<div class="row mt"><button class="btn" id="fSw">🔁 Байгууллага солих / шинээр үүсгэх</button><button class="btn danger" id="fOut">Гарах</button></div><p class="hint">Нэвтэрсэн: ' + esc(me.email || '') + '</p></div></div>' +
     '<div class="card"><div class="hd"><h3>Нөөц, өгөгдөл</h3></div><div class="bd"><div class="chip ok">☁ Firebase Firestore-д хадгалагдаж байна</div>' +
     '<p class="small">Журнал: <b>' + d.journal.length + '</b> мөр · Данс: <b>' + d.accounts.length + '</b> · Загвар: <b>' + d.templates.length + '</b> · Харилцагч: <b>' + d.counterparties.length + '</b></p>' +
-    '<div class="row"><button class="btn pri" id="wBk">⬇ Нөөц (JSON) татах</button><label class="btn">⬆ Нөөцөөс сэргээх<input type="file" id="wRs" accept=".json,application/json" style="display:none"></label><button class="btn" id="dDemo">🎓 Демо өгөгдөл</button></div><hr style="border:0;border-top:1px solid var(--line);margin:16px 0">' +
-    '<div class="row"><button class="btn danger" id="dClrJ">🗑 Журнал бүгдийг устгах</button><button class="btn danger solid" id="dClrA">⚠ Бүх өгөгдлийг арилгах</button></div><p class="hint">Устгахаас өмнө нөөц (JSON) автоматаар татагдана. Компьютер дээрх хувилбарын нөөцийг ч энд сэргээж болно.</p></div></div></div>';
+    (owner ? '<div class="row"><button class="btn pri" id="wBk">⬇ Нөөц (JSON) татах</button><label class="btn">⬆ Нөөцөөс сэргээх<input type="file" id="wRs" accept=".json,application/json" style="display:none"></label><button class="btn" id="dDemo">🎓 Демо өгөгдөл</button></div><hr style="border:0;border-top:1px solid var(--line);margin:16px 0">' +
+    '<div class="row"><button class="btn danger" id="dClrJ">🗑 Журнал бүгдийг устгах</button><button class="btn danger solid" id="dClrA">⚠ Бүх өгөгдлийг арилгах</button></div><p class="hint">Устгахаас өмнө нөөц (JSON) автоматаар татагдана. Компьютер дээрх хувилбарын нөөцийг ч энд сэргээж болно.</p>'
+      : '<div class="row"><button class="btn pri" id="wBk">⬇ Нөөц (JSON) татах</button></div><p class="hint">Нөөцөөс сэргээх, демо ачаалах, журнал/бүх өгөгдөл устгах, он хаах, хаасан огноо өөрчлөх — ' + OWNER_NOTE + '.</p>') +
+    '</div></div></div>';
   var err = function (e) { toast(F.errText(e), 'e'); };
   if ($('#fOrgS')) $('#fOrgS').onclick = function () { F.rename($('#fOrgN').value).then(function () { toast('Хадгаллаа', 's'); }).catch(err); };
   $$('[data-role]', B).forEach(function (sl) { sl.onchange = function () { F.setRole(sl.dataset.role, sl.value).then(function () { toast('Эрх өөрчлөгдлөө', 's'); }).catch(err); }; });
-  if ($('#fInvB')) $('#fInvB').onclick = function () { var e = $('#fInv').value; F.invite(e, $('#fInvR').value).then(function () { toast('Урилаа: ' + e, 's'); setTimeout(function () { setDataFire(B); }, 400); }).catch(err); };
+  if ($('#fInvB')) $('#fInvB').onclick = function () { var e = $('#fInv').value; var rl = $('#fInvR').value; F.invite(e, rl).then(function () { setTimeout(function () { setDataFire(B); }, 400); copyInvite(String(e).trim().toLowerCase(), rl); }).catch(err); };
   $$('[data-un]', B).forEach(function (b) { b.onclick = function () { F.uninvite(b.dataset.un).then(function () { setTimeout(function () { setDataFire(B); }, 400); }).catch(err); }; });
   $$('[data-rm]', B).forEach(function (b) { b.onclick = function () { confirmDlg('Энэ гишүүнийг байгууллагаас хасах уу? Тэр цаашид өгөгдөлд хандахгүй.', { danger: true, ok: 'Хасах' }).then(function (y) { if (y) F.removeMember(b.dataset.rm).then(function () { toast('Хаслаа', 's'); setTimeout(function () { setDataFire(B); }, 400); }).catch(err); }); }; });
   $('#fSw').onclick = function () { F.switchOrg(); };
   $('#fOut').onclick = function () { F.signOut(); };
   $('#wBk').onclick = function () { backupDownload().catch(function () {}); };
+  $$('[data-msg]', B).forEach(function (b) { b.onclick = function () { copyInvite(b.dataset.msg, (od.inviteRoles || {})[b.dataset.msg]); }; });
+  if (!owner) return;
   $('#wRs').onchange = function () {
     var f = this.files[0]; if (!f) return;
     var rd = new FileReader();
@@ -279,6 +283,21 @@ function setDataFire(B) {
   $('#dDemo').onclick = function () { confirmDlg('Одоогийн бүх өгөгдлийг демо өгөгдлөөр солих уу? (Өмнө нь нөөц татагдана)', { danger: true, ok: 'Солих', typed: 'ДЕМО' }).then(function (y) { if (y) backupDownload().catch(function () {}).then(function () { return api('setup', { demo: true }); }).then(function (r) { S.data = r; recompute(); go('dash'); toast('Демо ачааллаа', 's'); }); }); };
   $('#dClrJ').onclick = function () { confirmDlg('Журналын бүх ' + d.journal.length + ' мөрийг устгах уу?', { danger: true, ok: 'Устгах', typed: 'УСТГА' }).then(function (y) { if (y) backupDownload().catch(function () {}).then(function () { return api('clearJournal'); }).then(function () { S.data.journal = []; recompute(); render(); toast('Журнал цэвэрлэгдлээ', 's'); }); }); };
   $('#dClrA').onclick = function () { confirmDlg('БҮХ өгөгдөл устаж, анхдагч тохиргоо руу буцна.', { danger: true, ok: 'Бүгдийг арилгах', typed: 'АРИЛГА' }).then(function (y) { if (y) backupDownload().catch(function () {}).then(function () { return api('clearAll'); }).then(function (r) { S.data = r; recompute(); go('info'); toast('Арилгалаа', 's'); }); }); };
+}
+/** Урьсан хүнд илгээх бэлэн мессеж (холбоос + аль Gmail-ээр нэвтрэх) */
+function copyInvite(email, role) {
+  var F = window.FB, org = (F.orgData || {}).name || '', url = location.origin + location.pathname;
+  var msg = 'Сайн байна уу! Таныг «' + org + '» байгууллагын санхүүгийн бүртгэлд ' + (role === 'viewer' ? '«Зөвхөн харах»' : '«Засах»') + ' эрхтэйгээр урьлаа.\n\n' +
+    '1) Энэ холбоосыг нээнэ: ' + url + '\n2) «Google-ээр нэвтрэх» → ' + email + ' хаягаа сонгоно\n3) «' + org + '» гэсэн мөрийн «Нэгдэх» товчийг дарна.\n\nӨөр Gmail-ээр нэвтэрвэл хандах эрх харагдахгүйг анхаарна уу.';
+  var m = modal({ title: '📧 Урилгын мессеж — ' + esc(email), body: '<p class="small muted">Доорх мессежийг хуулж тэр хүнд (Gmail, Messenger…) илгээнэ үү:</p><textarea class="inp" id="invMsg" style="width:100%;height:200px" readonly>' + esc(msg) + '</textarea>',
+    foot: '<span class="grow"></span><button class="btn pri" id="invCp">📋 Хуулах</button><button class="btn" data-x>Хаах</button>' });
+  var ta = m.el.querySelector('#invMsg'); ta.focus(); ta.select();
+  m.el.querySelector('#invCp').onclick = function () {
+    ta.select();
+    var ok = function () { toast('📋 Хуулагдлаа — одоо тэр хүнд илгээнэ үү', 's'); m.close(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(msg).then(ok, function () { try { document.execCommand('copy'); ok(); } catch (e) { } });
+    else { try { document.execCommand('copy'); ok(); } catch (e) { } }
+  };
 }
 function setLog(B) {
   B.innerHTML = '<div class="muted">Ачаалж байна…</div>';
@@ -298,10 +317,11 @@ VIEWS.close = function (el) {
     '<div class="grid g2"><div class="card"><div class="hd"><h3>1. Хяналтын шалгалт</h3></div><div class="bd">' + (bad.length ? '<div class="chip err mb">❌ ' + bad.length + ' алдаа — эхлээд засна</div>' + bad.map(function (c) { return '<div class="row" style="padding:4px 0">❌ <span class="grow">' + esc(c.name) + '</span><a data-go="' + c.go + '">Засах →</a></div>'; }).join('') : '<div class="chip ok">✅ Бүх шалгалт тэнцэж байна</div>') +
     '<h3 style="font-size:14px;margin:18px 0 8px">2. Юу болох вэ</h3><ol class="small" style="padding-left:18px;line-height:1.8">' + ((window.WEB_MODE || RICH) ? '<li>Нөөц (JSON) файлаа татаж хадгална — хуучин оны журнал түүнд үлдэнэ</li><li>Идэвхтэй журнал цэвэрлэгдэнэ</li>' : '<li>Өгөгдлийн файлын <b>нөөц хуулбар</b> Google Drive-д үүснэ</li><li>' + (i.end || '').slice(0, 4) + ' оны журнал «Журнал_' + (i.end || '').slice(0, 4) + '» архив хуудас руу хуулагдаж, идэвхтэй журнал цэвэрлэгдэнэ</li>') + '<li>Эцсийн үлдэгдэл → ' + (y.info.start || '').slice(0, 4) + ' оны <b>эхний үлдэгдэл</b> (орлого, зардал хуримтлагдсан ашигт хаагдана)</li><li>ОДТ, МГТ, ӨӨТ → дараа оны «Өмнөх үе»</li><li>Тайлант үе: <b>' + y.info.start + ' — ' + y.info.end + '</b>, хаасан огноо: ' + y.info.lockDate + '</li><li>Баримтын дугаар 0001-ээс эхэлнэ</li></ol>' +
     ((window.WEB_MODE || RICH) ? '<div class="row mt"><button class="btn pri" id="ycBk">① Нөөц (JSON) татах</button><span class="small muted" id="ycBkSt">Он хаахаас өмнө заавал</span></div>' : '') +
-    '<button class="btn danger solid mt" id="ycGo"' + (bad.length || window.WEB_MODE || RICH ? ' disabled' : '') + '>' + ((window.WEB_MODE || RICH) ? '② ' : '') + '🔒 ' + (i.end || '').slice(0, 4) + ' оныг хаах</button></div></div>' +
+    (!ownerOK() ? '<div class="chip warn mt">' + OWNER_NOTE + ' он хаана</div>' : '') +
+    '<button class="btn danger solid mt" id="ycGo"' + (bad.length || window.WEB_MODE || RICH || !ownerOK() ? ' disabled' : '') + '>' + ((window.WEB_MODE || RICH) ? '② ' : '') + '🔒 ' + (i.end || '').slice(0, 4) + ' оныг хаах</button></div></div>' +
     '<div class="card"><div class="hd"><h3>Дараа оны эхний үлдэгдэл (урьдчилсан)</h3></div><div class="tbl-wrap" style="border:0;max-height:560px"><table class="t" id="tYc"><thead><tr><th>Данс</th><th class="num">Дебет</th><th class="num">Кредит</th></tr></thead><tbody>' +
     y.opening.map(function (o) { return '<tr><td>' + accLabel(o.code) + '</td>' + numCell(o.dt) + numCell(o.kt) + '</tr>'; }).join('') + '</tbody><tfoot><tr><td>Нийт</td>' + numCell(y.opening.reduce(function (s, o) { return s + o.dt; }, 0)) + numCell(y.opening.reduce(function (s, o) { return s + o.kt; }, 0)) + '</tr></tfoot></table></div></div></div>';
-  if ($('#ycBk')) $('#ycBk').onclick = function () { backupDownload().then(function () { $('#ycBkSt').textContent = '✅ Нөөц татсан'; if (!bad.length) $('#ycGo').disabled = false; }).catch(function () { $('#ycBkSt').textContent = 'Нөөц татагдсангүй — дахин оролдоно уу'; }); };
+  if ($('#ycBk')) $('#ycBk').onclick = function () { backupDownload().then(function () { $('#ycBkSt').textContent = '✅ Нөөц татсан'; if (!bad.length && ownerOK()) $('#ycGo').disabled = false; }).catch(function () { $('#ycBkSt').textContent = 'Нөөц татагдсангүй — дахин оролдоно уу'; }); };
   $('#ycGo').onclick = function () {
     confirmDlg((i.end || '').slice(0, 4) + ' оныг хаах уу? Энэ үйлдлийг буцаахгүй (нөөц хуулбараас сэргээнэ).', { danger: true, ok: 'Он хаах', typed: 'ХААХ' }).then(function (ok) {
       if (!ok) return;

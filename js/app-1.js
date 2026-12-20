@@ -376,9 +376,10 @@ VIEWS.info = function (el) {
     '</div></div><div class="card"><div class="hd"><h3>Тайлант үе</h3></div><div class="bd grid g4">' +
     F('start', 'Эхлэх огноо', 1, 'date') + F('end', 'Дуусах огноо', 1, 'date') + F('reportDate', 'Тайлан гаргасан огноо', 0, 'date', 'Хоосон бол дуусах огноо') + F('lockDate', 'Хаасан огноо 🔒', 0, 'date', 'Энэ өдрөөс өмнөх гүйлгээг засах, нэмэхгүй (сар хаах)') +
     '</div></div></form>';
+  if (!ownerOK()) { var lk = $('#iForm [name=lockDate]'); if (lk) { lk.disabled = true; lk.title = OWNER_NOTE + ' өөрчилнө'; } }
   $('#iSave').onclick = function () {
     var o = JSON.parse(JSON.stringify(S.data.info));
-    $$('#iForm [name]').forEach(function (x) { o[x.name] = x.value.trim(); });
+    $$('#iForm [name]').forEach(function (x) { if (!x.disabled) o[x.name] = x.value.trim(); });
     if (!o.name) return toast('Байгууллагын нэр заавал', 'e');
     if (o.reg && !/^\d{7}$/.test(o.reg)) return toast('Регистрийн дугаар 7 оронтой тоо байна', 'e');
     if (!o.start || !o.end) return toast('Тайлант үеийн огноог оруулна уу', 'e');

@@ -1,0 +1,30 @@
+# Өөрчлөлт бүрийн дараа автоматаар шалгана:
+#  1) Өгөгдлийн сан: хоёр хэрэглэгч зэрэг ажиллахад өгөгдөл дарагдахгүй, дугаар давхцахгүй
+#  2) Firestore аюулгүйн дүрэм: эрх, хаасан огноо, аудит (Firebase emulator дээр)
+name: Тест
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Өгөгдлийн сангийн тест (зэрэг ажиллах)
+        run: node tests/store.test.js
+      - name: Тестийн сан суулгах
+        run: npm install --prefix tests --no-audit --no-fund
+      - name: Firestore дүрмийн тест (emulator)
+        run: npx --yes firebase-tools@13 emulators:exec --only firestore --project demo-sankhuu "node --test tests/rules.test.mjs"

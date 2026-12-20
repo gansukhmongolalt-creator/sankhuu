@@ -1,0 +1,9 @@
+{
+  "name": "sankhuu-tests",
+  "private": true,
+  "description": "Санхүүгийн бүртгэл — автомат тест (Firestore дүрэм, өгөгдлийн сан)",
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "firebase": "^10.14.1"
+  }
+}

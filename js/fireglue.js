@@ -184,13 +184,49 @@
       if ((FB.orgData.memberUids || []).indexOf(u.uid) < 0) { alertRemoved(); return; }
       if (window.onStoreStatus) window.onStoreStatus();
     }, function () { });
-    window.resolveNames = function (ids) { var m = (FB.orgData && FB.orgData.members) || {}, o = {}; ids.forEach(function (id) { if (m[id]) o[id] = { name: m[id].name || m[id].email }; }); return Promise.resolve(o); };
+    window.resolveNames = function (ids) {
+      var m = (FB.orgData && FB.orgData.members) || {}, byMail = {}, o = {};
+      Object.keys(m).forEach(function (k) { if (m[k].email) byMail[m[k].email] = m[k]; });
+      ids.forEach(function (id) { var x = m[id] || byMail[id]; o[id] = { name: x ? ((x.name && x.name !== x.email ? x.name + ' · ' : '') + (x.email || '')) : id }; });
+      return Promise.resolve(o);
+    };
     var P = 'orgs/' + org.id + '/';
     // Firestore массив доторх массивыг хадгалдаггүй тул document бүрийг JSON текстээр (j талбар) хадгална
     var decode = function (raw) { if (raw && typeof raw.j === 'string') { try { return JSON.parse(raw.j); } catch (e) { return {}; } } return raw; };
     var wrapDoc = function (d) { return { id: d.id, metadata: d.metadata, data: function () { return decode(d.data()); } }; };
+    var email = String(u.email || '').toLowerCase();
+    var enc = function (v, top) { var o = { j: JSON.stringify(v) }; if (top) Object.keys(top).forEach(function (k) { o[k] = top[k]; }); return o; };
     var adapter = {
-      doc: function (p) { var ref = FB.db.doc(P + p); return { set: function (v) { return ref.set({ j: JSON.stringify(v) }); }, delete: function () { return ref.delete(); } }; },
+      doc: function (p) { var ref = FB.db.doc(P + p); return { set: function (v, top) { return ref.set(enc(v, top)); }, delete: function () { return ref.delete(); } }; },
+      // Олон бичилтийг багцаар (400-аар) — хурдан бөгөөд багц бүр бүхэлдээ бичигдэнэ
+      commit: function (list) {
+        var chunks = []; for (var i = 0; i < list.length; i += 400) chunks.push(list.slice(i, i + 400));
+        return chunks.reduce(function (pr, ch) {
+          return pr.then(function () { var b = FB.db.batch(); ch.forEach(function (op) { var ref = FB.db.doc(P + op.path); if (op.del) b.delete(ref); else b.set(ref, enc(op.data, op.top)); }); return b.commit(); });
+        }, Promise.resolve());
+      },
+      // Баримтын дугаарын тоолуур: транзакцаар count ширхэг дугаар нөөцөлж эхнийхийг буцаана
+      reserve: function (key, count, minStart) {
+        var ref = FB.db.doc(P + 'counters/' + key);
+        return FB.db.runTransaction(function (tx) {
+          return tx.get(ref).then(function (d) {
+            var cur = d.exists ? (+d.data().n || 0) : 0, first = Math.max(cur + 1, minStart);
+            tx.set(ref, { n: first + count - 1 });
+            return first;
+          });
+        });
+      },
+      // Аудит: зөвхөн нэмэгдэнэ (дүрмээр засах, устгахыг хориглосон), хэн гэдгийг сервер шалгана
+      addAudit: function (a, old) {
+        var o = { j: JSON.stringify(a), by: email, at: firebase.firestore.FieldValue.serverTimestamp() };
+        if (old) o.legacy = true;
+        return FB.db.collection(P + 'audit').add(o);
+      },
+      queryAudit: function (n) {
+        return FB.db.collection(P + 'audit').orderBy('at', 'desc').limit(n).get().then(function (q) {
+          return q.docs.map(function (d) { return decode(d.data()); });
+        });
+      },
       collection: function (c) {
         var col = FB.db.collection(P + c);
         return { onSnapshot: function (n, e) { return col.onSnapshot({ includeMetadataChanges: true }, function (snap) {
@@ -198,10 +234,16 @@
         }, e); } };
       }
     };
-    STORE = DbStore(adapter, u.uid);
+    STORE = DbStore(adapter, email || u.uid);
+    FB.store = STORE;
     return STORE.ready.then(function () {
       A = makeApi(STORE, SEED, Engine);
       window.STORAGE_MODE = 'firebase';
+      if (FB.isOwner()) {
+        // Хуучин бүтцийг шинэ рүү (мөр тус бүр, хаалтын огноо) нэг удаа шилжүүлнэ
+        if (STORE.needsMigration()) STORE.migrate().then(function () { toastMsg('✓ Өгөгдлийн бүтцийг шинэчиллээ (олон хүн зэрэг ажиллахад аюулгүй)'); }, function (e) { toastMsg('⚠ Бүтэц шинэчлэхэд алдаа: ' + fsErr(e)); });
+        syncLock();
+      }
       var rt; STORE.onRemote(function () { clearTimeout(rt); rt = setTimeout(function () { if (window.onRemoteData) window.onRemoteData(); }, 400); });
     }, function (e) {
       throw new Error(e && e.code === 'timeout' ? 'Firestore-оос өгөгдөл ирсэнгүй (12 сек). Интернэт эсвэл Firestore мэдээллийн сан үүссэн эсэхийг шалгана уу.' : fsErr(e));
@@ -209,15 +251,50 @@
   }
   function alertRemoved() { var v = $('#view'); if (v) v.innerHTML = '<div class="welcome"><div class="card"><h1>Хандах эрх хасагдсан</h1><p>Таныг энэ байгууллагаас хассан байна.</p><button class="btn pri" onclick="location.search=\'?org=pick\'">Өөр байгууллага сонгох</button></div></div>'; }
 
+  function toastMsg(m) { setTimeout(function () { var t = document.getElementById('toast'); if (t) { var d = document.createElement('div'); d.textContent = m; t.appendChild(d); setTimeout(function () { d.remove(); }, 7000); } }, 0); }
+  /** Хаасан огноо: эзэмшигчийн тохируулсныг байгууллагын баримтад давхар хадгална (дүрэм үүгээр шалгана) */
+  function syncLock() {
+    if (!FB.isOwner() || !STORE) return Promise.resolve();
+    var lk = ((STORE.getKV('info') || {}).lockDate) || '';
+    if ((FB.orgData.lockDate || '') === lk) return Promise.resolve();
+    return orgRef().update({ lockDate: lk }).catch(function () { });
+  }
   var READ_ONLY = { load: 1, audit: 1, team: 1, exportAll: 1 };
+  // Зөвхөн эзэмшигч хийх эрсдэлтэй үйлдлүүд
+  var OWNER_ONLY = { yearClose: 'Он хаах', clearJournal: 'Журнал бүгдийг устгах', clearAll: 'Бүх өгөгдлийг арилгах', importAll: 'Нөөцөөс сэргээх',
+    resetAccounts: 'Дансны төлөвлөгөөг анхдагч болгох', resetTemplates: 'Загварыг анхдагч болгох', resetCpTypes: 'Харилцагчийн төрлийг анхдагч болгох', clearOpening: 'Эхний үлдэгдлийг арилгах', setup: 'Анхны тохиргоо' };
+  FB.ownerOnly = OWNER_ONLY;
+  function patchDocs(res, ren) {
+    if (!res || !ren || !Object.keys(ren).length) return;
+    if (res.grp && ren[res.grp]) res.doc = ren[res.grp];
+    ['rows', 'journal'].forEach(function (k) { (Array.isArray(res[k]) ? res[k] : []).forEach(function (r) { if (r && ren[r.grp]) r.doc = ren[r.grp]; }); });
+    if (res.docTypes && STORE) res.docTypes = STORE.get('docTypes');
+  }
   window.Backend = function (action, payloadJson) {
-    var res;
+    var res, payload = JSON.parse(payloadJson || '{}');
     if (!READ_ONLY[action] && FB.canWrite && !FB.canWrite()) return Promise.resolve(JSON.stringify({ ok: false, error: '👁 Танд зөвхөн харах эрх бий. Засах эрхийг байгууллагын эзэмшигч өгнө.' }));
-    try { res = A.handle(action, JSON.parse(payloadJson || '{}')); }
+    if (OWNER_ONLY[action] && !FB.isOwner()) return Promise.resolve(JSON.stringify({ ok: false, error: '👑 «' + OWNER_ONLY[action] + '» үйлдлийг зөвхөн байгууллагын эзэмшигч хийнэ.' }));
+    if (action === 'saveInfo' && !FB.isOwner()) {
+      var cur = ((STORE.getKV('info') || {}).lockDate) || '';
+      if (((payload.info || {}).lockDate || '') !== cur) return Promise.resolve(JSON.stringify({ ok: false, error: '👑 Хаасан огноог (🔒) зөвхөн байгууллагын эзэмшигч өөрчилнө.' }));
+    }
+    if (action === 'audit') return STORE.auditQuery(300).then(function (rows) { return JSON.stringify({ ok: true, data: { rows: rows } }); }, function (e) { return JSON.stringify({ ok: false, error: fsErr(e) }); });
+    try { res = A.handle(action, payload); }
     catch (e) { STORE.revert(); return Promise.resolve(JSON.stringify({ ok: false, error: String(e && e.message || e) })); }
-    var slow = new Promise(function (r) { setTimeout(function () { r('slow'); }, 9000); });
+    var slow = new Promise(function (r) { setTimeout(function () { r('slow'); }, 12000); });
     return Promise.race([STORE.flush(), slow]).then(function (x) {
-      if (x === 'slow') setTimeout(function () { var t = document.getElementById('toast'); if (t) { var d = document.createElement('div'); d.textContent = '⏳ Сүлжээ удаан — өгөгдөл төхөөрөмжид хадгалагдсан, холбогдмогц Firebase руу илгээгдэнэ'; t.appendChild(d); setTimeout(function () { d.remove(); }, 6000); } }, 0);
+      if (x === 'slow') toastMsg('⏳ Сүлжээ удаан — өгөгдөл төхөөрөмжид хадгалагдсан, холбогдмогц Firebase руу илгээгдэнэ');
+      else if (x) {
+        patchDocs(res, x.renumbered);
+        if (res && Object.keys(x.cpRenamed || {}).length) { if (res.cp && x.cpRenamed[res.cp.code]) res.cp.code = x.cpRenamed[res.cp.code]; if (res.list) res.list = STORE.get('counterparties'); }
+        var rn = Object.keys(x.renumbered || {}).map(function (g) { return x.renumbered[g]; });
+        if (rn.length === 1) toastMsg('ℹ Өөр хэрэглэгч ижил дугаар авсан тул баримтын дугаар ' + rn[0] + ' боллоо');
+        else if (rn.length > 1) toastMsg('ℹ Өөр хэрэглэгчтэй давхцахгүйн тулд ' + rn.length + ' баримтын дугаарыг шинэчиллээ');
+        if (x.warn) toastMsg('⚠ ' + x.warn);
+        var cr = Object.keys(x.cpRenamed || {});
+        if (cr.length) { toastMsg('ℹ Өөр хэрэглэгч ижил кодтой харилцагч нэмсэн тул шинэ харилцагчийн код ' + cr.map(function (k) { return k + ' → ' + x.cpRenamed[k]; }).join(', ') + ' боллоо'); if (window.onRemoteData) setTimeout(window.onRemoteData, 300); }
+      }
+      if (FB.isOwner()) syncLock();
       return JSON.stringify({ ok: true, data: res });
     }, function (e) { return JSON.stringify({ ok: false, error: 'Хадгалж чадсангүй: ' + fsErr(e) }); });
   };
@@ -234,12 +311,14 @@
     var already = (FB.orgData.memberUids || []).some(function (u) { return ((FB.orgData.members || {})[u] || {}).email === email; });
     if (already) return Promise.reject(new Error('Энэ хүн аль хэдийн гишүүн байна'));
     var ir = Object.assign({}, FB.orgData.inviteRoles || {}); ir[email] = role;
-    return orgRef().update({ invites: firebase.firestore.FieldValue.arrayUnion(email), inviteRoles: ir });
+    return orgRef().update({ invites: firebase.firestore.FieldValue.arrayUnion(email), inviteRoles: ir }).then(function () { teamLog('Gmail-ээр эрх өгөв', email + ' · ' + FB.ROLE_NAMES[role]); });
   };
-  FB.uninvite = function (email) { var ir = Object.assign({}, FB.orgData.inviteRoles || {}); delete ir[email]; return orgRef().update({ invites: firebase.firestore.FieldValue.arrayRemove(email), inviteRoles: ir }); };
-  FB.setRole = function (uid, role) { var m = Object.assign({}, (FB.orgData.members || {})[uid] || {}); m.role = role === 'viewer' ? 'viewer' : 'editor'; var u = {}; u['members.' + uid] = m; return orgRef().update(u); };
-  FB.removeMember = function (uid) { var u = { memberUids: firebase.firestore.FieldValue.arrayRemove(uid) }; u['members.' + uid] = firebase.firestore.FieldValue.delete(); var em = ((FB.orgData.members || {})[uid] || {}).email; if (em) u.invites = firebase.firestore.FieldValue.arrayRemove(em); return orgRef().update(u); };
-  FB.rename = function (name) { return orgRef().update({ name: String(name).trim() }); };
+  function teamLog(a, d) { if (STORE && STORE.addAudit) STORE.addAudit(a, d); }
+  function memMail(uid) { var m = (FB.orgData.members || {})[uid] || {}; return m.email || uid; }
+  FB.uninvite = function (email) { var ir = Object.assign({}, FB.orgData.inviteRoles || {}); delete ir[email]; return orgRef().update({ invites: firebase.firestore.FieldValue.arrayRemove(email), inviteRoles: ir }).then(function () { teamLog('Урилга цуцлав', email); }); };
+  FB.setRole = function (uid, role) { var m = Object.assign({}, (FB.orgData.members || {})[uid] || {}); m.role = role === 'viewer' ? 'viewer' : 'editor'; var u = {}; u['members.' + uid] = m; return orgRef().update(u).then(function () { teamLog('Эрх өөрчлөв', memMail(uid) + ' → ' + FB.ROLE_NAMES[m.role]); }); };
+  FB.removeMember = function (uid) { var u = { memberUids: firebase.firestore.FieldValue.arrayRemove(uid) }; u['members.' + uid] = firebase.firestore.FieldValue.delete(); var em = ((FB.orgData.members || {})[uid] || {}).email; if (em) u.invites = firebase.firestore.FieldValue.arrayRemove(em); return orgRef().update(u).then(function () { teamLog('Гишүүн хасав', em || uid); }); };
+  FB.rename = function (name) { return orgRef().update({ name: String(name).trim() }).then(function () { teamLog('Байгууллагын нэр солив', name); }); };
   FB.switchOrg = function () { location.search = '?org=pick'; };
   FB.signOut = function () { return FB.auth.signOut().then(function () { location.href = location.pathname; }); };
   FB.errText = fsErr;
