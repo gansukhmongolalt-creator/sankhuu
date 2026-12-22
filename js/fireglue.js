@@ -84,104 +84,32 @@
     };
   }
 
-  // ---------- 1. Нэвтрэх ----------
-  function loginScreen() {
-    screen('<div class="card" style="max-width:460px;margin:0 auto"><h1>Нэвтрэх</h1><p class="muted">Санхүүгийн бүртгэл — өгөгдөл таны Firebase-д хадгалагдана.</p>' +
-      '<div id="fbErr" style="display:none;background:var(--err-bg);border:1px solid #f0c3bf;color:var(--err);border-radius:9px;padding:10px 12px;margin-bottom:12px;font-size:13.5px"></div>' +
-      '<button class="btn" id="fbG" style="width:100%;justify-content:center;padding:11px"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34.1 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 38.2 44 33 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> Google-ээр нэвтрэх</button>' +
-      '<div class="row" style="margin:16px 0;color:var(--muted);font-size:12px"><span class="grow" style="border-top:1px solid var(--line)"></span>эсвэл имэйлээр<span class="grow" style="border-top:1px solid var(--line)"></span></div>' +
-      '<div class="grid"><label class="f">Имэйл<input class="inp" id="fbE" type="email" autocomplete="email"></label><label class="f">Нууц үг<input class="inp" id="fbP" type="password" autocomplete="current-password"></label></div>' +
-      '<div class="row mt"><button class="btn pri" id="fbIn">Нэвтрэх</button><button class="btn" id="fbUp">Бүртгүүлэх</button><span class="grow"></span><a class="small" href="javascript:void 0" id="fbReset">Нууц үг мартсан?</a></div>' +
-      '<div id="fbRd" style="display:none" class="mt"><button class="btn" id="fbGR" style="width:100%;justify-content:center">↪ Google-ээр нэвтрэх (хуудас шилжих горимоор)</button></div>' +
-      '<details class="mt small"><summary class="muted" style="cursor:pointer">🔧 Оношлох мэдээлэл</summary><div class="muted" style="line-height:1.7;margin-top:6px">Энэ сайтын домэйн: <b>' + esc(location.hostname) + '</b><br>Firebase authDomain: <b>' + esc((getConfig() || {}).authDomain || '') + '</b><br>Firebase projectId: <b>' + esc((getConfig() || {}).projectId || '') + '</b><br>Firebase Console → Authentication → Settings → <b>Authorized domains</b> жагсаалтад «' + esc(location.hostname) + '» байх ёстой.<br><a href="javascript:void 0" id="fbRst">Firebase тохиргоог дахин оруулах</a></div></details>' +
-      '<p class="hint mt">Анх удаа бол Google-ээр эсвэл «Бүртгүүлэх» дарж эхэлнэ. Хамтран ажиллагчийг байгууллагын эзэмшигч имэйлээр урина.</p></div>');
-    var err = function (e) {
-      var box = $('#fbErr'); box.style.display = 'block';
-      box.innerHTML = '⚠ ' + esc(authErr(e)) + (e && e.code ? '<div style="opacity:.7;font-size:12px;margin-top:4px">Код: ' + esc(e.code) + '</div>' : '');
-      try { console.error('Firebase auth:', e); } catch (x) { }
-    };
-    var prov = function () { var p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return p; };
-    $('#fbG').onclick = function () {
-      var b = this; b.disabled = true; b.lastChild.textContent = ' Google цонх нээж байна…';
-      $('#fbErr').style.display = 'none';
-      FB.auth.signInWithPopup(prov()).catch(function (e) {
-        b.disabled = false; b.lastChild.textContent = ' Google-ээр нэвтрэх';
-        if (e && (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request')) return;
-        err(e);
-        if (!e || e.code !== 'auth/unauthorized-domain' && e.code !== 'auth/operation-not-allowed' && e.code !== 'auth/configuration-not-found' && e.code !== 'auth/invalid-api-key') $('#fbRd').style.display = 'block';
-      });
-    };
-    $('#fbGR').onclick = function () { FB.auth.signInWithRedirect(prov()).catch(err); };
-    $('#fbRst').onclick = function () { localStorage.removeItem('fb-config'); if (window.FIREBASE_CONFIG) alert('config.js файлд тохиргоо бичигдсэн байна — GitHub дээр config.js-ийг засна уу.'); location.reload(); };
-    $('#fbIn').onclick = function () { FB.auth.signInWithEmailAndPassword($('#fbE').value.trim(), $('#fbP').value).catch(err); };
-    $('#fbUp').onclick = function () {
-      FB.auth.createUserWithEmailAndPassword($('#fbE').value.trim(), $('#fbP').value).then(function (c) { try { c.user.sendEmailVerification(); } catch (e) { } }).catch(err);
-    };
-    $('#fbP').onkeydown = function (e) { if (e.key === 'Enter') $('#fbIn').click(); };
-    $('#fbReset').onclick = function () { var e = $('#fbE').value.trim(); if (!e) return err({ message: 'Эхлээд имэйлээ бичнэ үү' }); FB.auth.sendPasswordResetEmail(e).then(function () { var bx = $('#fbErr'); bx.style.display = 'block'; bx.textContent = '✅ Нууц үг сэргээх холбоос ' + e + ' хаягт илгээгдлээ'; }).catch(err); };
-  }
-
-  // ---------- 2. Байгууллага сонгох / үүсгэх / урилгаар нэгдэх ----------
-  function chooseOrg(u) {
-    var db = FB.db, email = String(u.email || '').toLowerCase();
-    return Promise.all([
-      db.collection('orgs').where('memberUids', 'array-contains', u.uid).get(),
-      email ? db.collection('orgs').where('invites', 'array-contains', email).get().catch(function () { return { docs: [] }; }) : Promise.resolve({ docs: [] })
-    ]).then(function (res) {
-      var mine = res[0].docs.map(function (d) { return { id: d.id, data: d.data() }; });
-      var ids = {}; mine.forEach(function (o) { ids[o.id] = 1; });
-      var invited = res[1].docs.filter(function (d) { return !ids[d.id]; }).map(function (d) { return { id: d.id, data: d.data() }; });
-      var last = localStorage.getItem('fb-org-' + u.uid);
-      var pick = /[?&]org=pick/.test(location.search);
-      if (!pick && !invited.length) {
-        var l = mine.filter(function (o) { return o.id === last; })[0];
-        if (l) return l;
-        if (mine.length === 1) return mine[0];
+  // ---------- 1-2. Нэвтрэх, байгууллага сонгох → saas.js (нүүр хуудас, самбар) ----------
+  FB.authErrText = authErr;
+  /** ?org=<id> — байгууллага нээх: гишүүн эсэх, эзэмшигчийн эрхийн хугацааг шалгана */
+  function openOrg(u, id) {
+    return FB.db.collection('orgs').doc(id).get().then(function (d) {
+      if (!d.exists || (d.data().memberUids || []).indexOf(u.uid) < 0) {
+        try { sessionStorage.setItem('sa-flash', 'Энэ байгууллагад хандах эрх алга эсвэл устгагдсан байна'); } catch (e) { }
+        location.href = location.pathname; return new Promise(function () { });
       }
-      return new Promise(function (resolve) { orgScreen(u, mine, invited, resolve); });
+      var org = { id: d.id, data: d.data() };
+      return FB.db.collection('subs').doc(org.data.owner).get().then(function (s) { FB.ownerSub = s.exists ? s.data() : null; }, function () { FB.ownerSub = null; })
+        .then(function () { return org; });
     });
   }
-  function orgScreen(u, mine, invited, done) {
-    var owners = (window.OWNER_EMAILS || []).map(function (e) { return String(e).toLowerCase(); });
-    var canCreate = !owners.length || owners.indexOf(String(u.email || '').toLowerCase()) >= 0;
-    var verified = u.emailVerified || (u.providerData || []).some(function (p) { return p.providerId === 'google.com'; });
-    screen('<div class="card"><h1>Байгууллага</h1><p class="muted">Нэг данснаас олон байгууллагын бүртгэл хөтөлж болно.</p>' +
-      (invited.length ? '<div class="sec-t mt">📩 Танд ирсэн урилга</div>' + invited.map(function (o) {
-        return '<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line2)"><span class="grow"><b>' + esc(o.data.name) + '</b></span>' + (verified ? '<button class="btn pri" data-join="' + esc(o.id) + '">Нэгдэх</button>' : '<span class="small" style="color:var(--warn)">Имэйлээ баталгаажуулсны дараа нэгдэнэ</span> <button class="btn sm" id="fbVer">Баталгаажуулах имэйл илгээх</button>') + '</div>';
-      }).join('') : '') +
-      (mine.length ? '<div class="sec-t mt">Миний байгууллагууд</div>' + mine.map(function (o) { return '<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line2)"><span class="grow"><b>' + esc(o.data.name) + '</b> <span class="small muted">' + (o.data.owner === u.uid ? 'эзэмшигч' : 'гишүүн') + ' · ' + (o.data.memberUids || []).length + ' хүн</span></span><button class="btn" data-open="' + esc(o.id) + '">Нээх →</button></div>'; }).join('') : '') +
-      (canCreate ? '<div class="sec-t mt">＋ Шинэ байгууллага</div><div class="row"><input class="inp grow" id="fbOrgN" placeholder="Байгууллагын нэр (жишээ: Цариурт ойл ХХК)"><button class="btn pri" id="fbOrgC">Үүсгэх</button></div>'
-        : (!mine.length && !invited.length ? '<div style="background:var(--warn-bg);border:1px solid #f0d9a6;border-radius:10px;padding:14px;margin-top:10px"><b>🔒 Танд хандах эрх алга байна</b><p class="small" style="margin:6px 0 0">Та <b>' + esc(u.email || '') + '</b> хаягаар нэвтэрлээ. Байгууллагын эзэмшигч таныг энэ Gmail хаягаар урьсны дараа энд «Нэгдэх» товч гарна. Урьсны дараа энэ хуудсыг дахин ачаална уу.</p><div class="row mt"><button class="btn" onclick="location.reload()">↻ Дахин шалгах</button><button class="btn" id="fbOut2">Өөр данснаас нэвтрэх</button></div></div>' : '')) +
-      '<div id="fbOrgErr" class="hint e mt"></div></div>');
-    if ($('#fbOut2')) $('#fbOut2').onclick = function () { FB.auth.signOut().then(function () { location.reload(); }); };
-    var err = function (e) { $('#fbOrgErr').textContent = fsErr(e); };
-    Array.prototype.forEach.call(document.querySelectorAll('[data-open]'), function (b) { b.onclick = function () { done(mine.filter(function (o) { return o.id === b.dataset.open; })[0]); }; });
-    Array.prototype.forEach.call(document.querySelectorAll('[data-join]'), function (b) {
-      b.onclick = function () {
-        var id = b.dataset.join, ref = FB.db.collection('orgs').doc(id), upd = { memberUids: firebase.firestore.FieldValue.arrayUnion(u.uid) };
-        var em = String(u.email || '').toLowerCase();
-        upd['members.' + u.uid] = { email: em, name: u.displayName || u.email || '', role: ((invited.filter(function (o) { return o.id === id; })[0] || {}).data.inviteRoles || {})[em] || 'editor' };
-        ref.update(upd).then(function () { return ref.get(); }).then(function (d) { done({ id: d.id, data: d.data() }); }).catch(err);
-      };
-    });
-    if ($('#fbVer')) $('#fbVer').onclick = function () { u.sendEmailVerification().then(function () { $('#fbOrgErr').textContent = '✅ Баталгаажуулах холбоос илгээгдлээ. Дарсны дараа энэ хуудсыг дахин ачаална уу.'; }).catch(err); };
-    if ($('#fbOrgC')) $('#fbOrgC').onclick = function () {
-      var name = $('#fbOrgN').value.trim(); if (!name) return err({ message: 'Нэр оруулна уу' });
-      var data = { name: name, owner: u.uid, memberUids: [u.uid], members: {}, invites: [], inviteRoles: {}, created: firebase.firestore.FieldValue.serverTimestamp() };
-      data.members[u.uid] = { email: String(u.email || '').toLowerCase(), name: u.displayName || u.email || '', role: 'owner' };
-      FB.db.collection('orgs').add(data).then(function (ref) { return ref.get(); }).then(function (d) { done({ id: d.id, data: d.data() }); }).catch(err);
-    };
-  }
+  FB.subState = function () { return window.SAAS ? SAAS.subState(FB.ownerSub) : { ok: true }; };
+  FB.subOk = function () { return FB.subState().ok; };
 
   // ---------- 3. Эхлүүлэх ----------
   function start(u, org) {
     localStorage.setItem('fb-org-' + u.uid, org.id);
-    if (/[?&]org=pick/.test(location.search)) history.replaceState(null, '', location.pathname);
     FB.org = org; FB.orgData = org.data;
     window.ME_NAME = u.displayName || u.email || '';
     FB.db.collection('orgs').doc(org.id).onSnapshot(function (d) {
       if (!d.exists) return; FB.orgData = d.data();
       if ((FB.orgData.memberUids || []).indexOf(u.uid) < 0) { alertRemoved(); return; }
+      if (FB.orgData.owner) FB.db.collection('subs').doc(FB.orgData.owner).get().then(function (s) { FB.ownerSub = s.exists ? s.data() : null; if (window.onStoreStatus) window.onStoreStatus(); }, function () { });
       if (window.onStoreStatus) window.onStoreStatus();
     }, function () { });
     window.resolveNames = function (ids) {
@@ -249,7 +177,7 @@
       throw new Error(e && e.code === 'timeout' ? 'Firestore-оос өгөгдөл ирсэнгүй (12 сек). Интернэт эсвэл Firestore мэдээллийн сан үүссэн эсэхийг шалгана уу.' : fsErr(e));
     });
   }
-  function alertRemoved() { var v = $('#view'); if (v) v.innerHTML = '<div class="welcome"><div class="card"><h1>Хандах эрх хасагдсан</h1><p>Таныг энэ байгууллагаас хассан байна.</p><button class="btn pri" onclick="location.search=\'?org=pick\'">Өөр байгууллага сонгох</button></div></div>'; }
+  function alertRemoved() { var v = $('#view'); if (v) v.innerHTML = '<div class="welcome"><div class="card"><h1>Хандах эрх хасагдсан</h1><p>Таныг энэ байгууллагаас хассан байна.</p><button class="btn pri" onclick="location.href=location.pathname">🏢 Байгууллагууд руу</button></div></div>'; }
 
   function toastMsg(m) { setTimeout(function () { var t = document.getElementById('toast'); if (t) { var d = document.createElement('div'); d.textContent = m; t.appendChild(d); setTimeout(function () { d.remove(); }, 7000); } }, 0); }
   /** Хаасан огноо: эзэмшигчийн тохируулсныг байгууллагын баримтад давхар хадгална (дүрэм үүгээр шалгана) */
@@ -272,6 +200,7 @@
   }
   window.Backend = function (action, payloadJson) {
     var res, payload = JSON.parse(payloadJson || '{}');
+    if (!READ_ONLY[action] && !FB.subOk()) { var ss = FB.subState(); return Promise.resolve(JSON.stringify({ ok: false, error: ss.suspended ? '⛔ Байгууллагын эзэмшигчийн эрх түр хаагдсан тул зөвхөн харах горимд байна.' : '⛔ Байгууллагын эзэмшигчийн эрхийн хугацаа дууссан тул зөвхөн харах горимд байна. Эзэмшигч «💳 Эрх сунгах» хэсгээс сунгана.' })); }
     if (!READ_ONLY[action] && FB.canWrite && !FB.canWrite()) return Promise.resolve(JSON.stringify({ ok: false, error: '👁 Танд зөвхөн харах эрх бий. Засах эрхийг байгууллагын эзэмшигч өгнө.' }));
     if (OWNER_ONLY[action] && !FB.isOwner()) return Promise.resolve(JSON.stringify({ ok: false, error: '👑 «' + OWNER_ONLY[action] + '» үйлдлийг зөвхөн байгууллагын эзэмшигч хийнэ.' }));
     if (action === 'saveInfo' && !FB.isOwner()) {
@@ -279,7 +208,15 @@
       if (((payload.info || {}).lockDate || '') !== cur) return Promise.resolve(JSON.stringify({ ok: false, error: '👑 Хаасан огноог (🔒) зөвхөн байгууллагын эзэмшигч өөрчилнө.' }));
     }
     if (action === 'audit') return STORE.auditQuery(300).then(function (rows) { return JSON.stringify({ ok: true, data: { rows: rows } }); }, function (e) { return JSON.stringify({ ok: false, error: fsErr(e) }); });
-    try { res = A.handle(action, payload); }
+    try {
+      res = A.handle(action, payload);
+      // Шинэ байгууллага: үүсгэхдээ оруулсан нэр, регистрийг ерөнхий мэдээлэлд бөглөнө
+      if (action === 'setup' && !payload.demo && FB.orgData) {
+        var inf = STORE.getKV('info') || {}, od = FB.orgData, pt = {};
+        if (!inf.name) pt.name = od.name || ''; if (!inf.reg && od.regNo) pt.reg = od.regNo; if (od.entityType && (!inf.form || inf.form === 'ХХК')) pt.form = od.entityType; if (!inf.activity && od.sector) pt.activity = od.sector;
+        if (Object.keys(pt).length) { A.handle('saveInfo', { info: Object.assign({}, inf, pt) }); res = A.handle('load', {}); }
+      }
+    }
     catch (e) { STORE.revert(); return Promise.resolve(JSON.stringify({ ok: false, error: String(e && e.message || e) })); }
     var slow = new Promise(function (r) { setTimeout(function () { r('slow'); }, 12000); });
     return Promise.race([STORE.flush(), slow]).then(function (x) {
@@ -303,7 +240,7 @@
   var orgRef = function () { return FB.db.collection('orgs').doc(FB.org.id); };
   FB.isOwner = function () { return FB.orgData && FB.user && FB.orgData.owner === FB.user.uid; };
   FB.role = function () { if (!FB.orgData || !FB.user) return 'viewer'; if (FB.orgData.owner === FB.user.uid) return 'owner'; var m = (FB.orgData.members || {})[FB.user.uid] || {}; return m.role === 'viewer' ? 'viewer' : m.role === 'member' ? 'editor' : (m.role || 'viewer'); };
-  FB.canWrite = function () { return FB.role() !== 'viewer'; };
+  FB.canWrite = function () { return FB.role() !== 'viewer' && FB.subOk(); };
   FB.ROLE_NAMES = { owner: '👑 Эзэмшигч', editor: '✏ Засах', viewer: '👁 Зөвхөн харах' };
   FB.invite = function (email, role) {
     email = String(email || '').trim().toLowerCase(); role = role === 'viewer' ? 'viewer' : 'editor';
@@ -319,7 +256,7 @@
   FB.setRole = function (uid, role) { var m = Object.assign({}, (FB.orgData.members || {})[uid] || {}); m.role = role === 'viewer' ? 'viewer' : 'editor'; var u = {}; u['members.' + uid] = m; return orgRef().update(u).then(function () { teamLog('Эрх өөрчлөв', memMail(uid) + ' → ' + FB.ROLE_NAMES[m.role]); }); };
   FB.removeMember = function (uid) { var u = { memberUids: firebase.firestore.FieldValue.arrayRemove(uid) }; u['members.' + uid] = firebase.firestore.FieldValue.delete(); var em = ((FB.orgData.members || {})[uid] || {}).email; if (em) u.invites = firebase.firestore.FieldValue.arrayRemove(em); return orgRef().update(u).then(function () { teamLog('Гишүүн хасав', em || uid); }); };
   FB.rename = function (name) { return orgRef().update({ name: String(name).trim() }).then(function () { teamLog('Байгууллагын нэр солив', name); }); };
-  FB.switchOrg = function () { location.search = '?org=pick'; };
+  FB.switchOrg = function () { location.href = location.pathname; };
   FB.signOut = function () { return FB.auth.signOut().then(function () { location.href = location.pathname; }); };
   FB.errText = fsErr;
 
@@ -332,12 +269,24 @@
     try { FB.db.enablePersistence({ synchronizeTabs: true }).catch(function () { }); } catch (e) { }
     FB.auth.getRedirectResult().catch(function (e) { setTimeout(function () { var x = $('#fbErr'); if (x) { x.style.display = 'block'; x.textContent = '⚠ ' + authErr(e); } }, 400); });
     FB.auth.onAuthStateChanged(function (u) {
-      if (FB.started) { if (!u || u.uid !== FB.user.uid) location.reload(); return; }
-      if (!u) { setTimeout(loginScreen, 0); return; }
+      if (FB.started || FB.portal) { if (!u || u.uid !== (FB.user && FB.user.uid)) location.href = location.pathname; return; }
+      if (!u) { SAAS.loadConfig().then(function () { SAAS.landing(); }); return; }
       FB.user = u;
-      screen('<div class="card"><p class="muted">Ачаалж байна…</p></div>');
-      chooseOrg(u).then(function (org) { FB.started = true; return start(u, org); }).then(resolve, function (e) {
-        window.LOAD_ERROR = e && e.message ? (e.code ? fsErr(e) : e.message) : String(e); reject(new Error(window.LOAD_ERROR));
+      SAAS.page('<div style="display:grid;place-items:center;height:100%;color:var(--muted)">Ачаалж байна…</div>');
+      var m = location.search.match(/[?&]org=([^&#]+)/);
+      SAAS.boot(u).then(function () {
+        if (!m || m[1] === 'pick') {
+          if (m) history.replaceState(null, '', location.pathname + location.hash);
+          FB.portal = true;
+          var fl = ''; try { fl = sessionStorage.getItem('sa-flash') || ''; sessionStorage.removeItem('sa-flash'); } catch (e) { }
+          if (fl) setTimeout(function () { SAAS.toast('⚠ ' + fl, 'e'); }, 300);
+          return SAAS.startPortal();
+        }
+        return openOrg(u, decodeURIComponent(m[1])).then(function (org) { SAAS.hide(); FB.started = true; return start(u, org); }).then(resolve);
+      }).catch(function (e) {
+        window.LOAD_ERROR = e && e.message ? (e.code ? fsErr(e) : e.message) : String(e);
+        if (FB.started) { reject(new Error(window.LOAD_ERROR)); return; }
+        SAAS.page(SAAS.topBar('<button class="btn" onclick="firebase.auth().signOut().then(function(){location.href=location.pathname})">Гарах</button>') + '<div class="sa-wrap" style="padding:30px 20px"><div class="sa-banner err"><div class="grow"><b>Ачаалж чадсангүй</b>' + SAAS.esc(window.LOAD_ERROR) + '</div><button class="btn" onclick="location.reload()">↻ Дахин</button></div></div>');
       });
     });
   });

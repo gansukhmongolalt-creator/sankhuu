@@ -156,6 +156,11 @@ function renderShell() {
   if (ENV === 'firebase' && window.FB && window.FB.orgData) {
     chips += '<span class="chip ok link" data-go="settings?tab=data" title="Firebase Firestore · ' + ((window.FB.orgData.memberUids || []).length) + ' гишүүн">☁ ' + esc(window.FB.orgData.name || '') + '</span>';
     if (window.FB.role() === 'viewer') chips += '<span class="chip warn" title="Засах эрхийг эзэмшигч өгнө">👁 Зөвхөн харах</span>';
+    var ss = window.FB.subState ? window.FB.subState() : { ok: true };
+    if (!ss.ok) chips += '<a class="chip err link" href="./#billing" title="Өгөгдөл хадгалагдсан, зөвхөн харах горим">⛔ ' + (ss.suspended ? 'Эрх хаагдсан' : 'Эрхийн хугацаа дууссан') + ' — зөвхөн харах</a>';
+    else if (ss.trial) chips += '<a class="chip info link" href="./#billing">🧪 Туршилт: ' + Math.max(ss.days, 0) + ' хоног</a>';
+    else if (!ss.unlimited && !ss.legacy && ss.days <= 7) chips += '<a class="chip warn link" href="./#billing">⏰ Эрх ' + ss.days + ' хоногт дуусна</a>';
+    chips = '<a class="chip gray link" href="./" title="Бүх байгууллага (самбар)">🏢 Байгууллагууд</a>' + chips;
   } else if (ENV === 'local' && window.LSTORE) {
     var li = window.LSTORE.info();
     if (li.dirState === 'granted') chips += '<span class="chip ok link" data-go="settings?tab=data" title="Сүүлд хадгалсан: ' + esc(li.lastDisk) + '">📁 ' + esc(li.dir) + ' — хадгалагдсан</span>';
