@@ -1,6 +1,8 @@
 rules_version = '2';
-// Санхүүгийн бүртгэл — Firestore аюулгүйн дүрэм (v3)
-//  • Байгууллага үүсгэх: зөвхөн ownerEmails() жагсаалтад байгаа Gmail
+// Санхүүгийн бүртгэл — Firestore аюулгүйн дүрэм (v4 · SaaS)
+//  • Бүртгүүлсэн хэн бүхэн 7 хоногийн туршилттай; байгууллагын тоо багцын хязгаараар
+//  • Эрхийн хугацаа дууссан / хаагдсан эзэмшигчийн байгууллага: зөвхөн унших
+//  • Эрх, багц, төлбөр батлахыг зөвхөн админ; супер админ: superEmails()
 //  • Гишүүд уншина; «Засах» эрхтэй гишүүн ба эзэмшигч бичнэ; «Зөвхөн харах» бичихгүй
 //  • Хаасан огноо (🔒): зөвхөн эзэмшигч өөрчилнө; хаагдсан үеийн баримтыг эзэмшигчээс өөр хүн засаж/устгахгүй
 //  • Аудитын бүртгэл: зөвхөн нэмэгдэнэ — хэн ч (эзэмшигч ч) засаж, устгахгүй; «хэн» гэдгийг сервер шалгана
@@ -8,7 +10,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // ⬇⬇ Байгууллага үүсгэх эрхтэй Gmail хаягууд (жижиг үсгээр) ⬇⬇
+    // ⬇⬇ Супер админ ба хугацаагүй (хуучин) эзэмшигчид (жижиг үсгээр) ⬇⬇
+    function superEmails() { return ['gansukhmongolalt@gmail.com']; }
     function ownerEmails() { return ['gansukh1114@gmail.com', 'gansukhmongolalt@gmail.com']; }
 
     function signedIn() { return request.auth != null; }
@@ -22,10 +25,31 @@ service cloud.firestore {
     function ownerOf(o) { return o.owner == request.auth.uid; }
     function writerOf(o) {
       return signedIn() && request.auth.uid in o.memberUids
-        && (ownerOf(o) || o.members.get(request.auth.uid, {}).get('role', 'viewer') in ['editor', 'member']);
+        && (ownerOf(o) || o.members.get(request.auth.uid, {}).get('role', 'viewer') in ['editor', 'member'])
+        && ownerSubOk(o);
     }
     function canWrite(orgId) { return writerOf(org(orgId)); }
     function isOwner(orgId) { return signedIn() && ownerOf(org(orgId)); }
+    // ---- SaaS: админ, эрхийн хугацаа ----
+    function cfgDoc(n) { return /databases/$(database)/documents/config/$(n); }
+    function isSuper() { return signedIn() && myEmail() in superEmails(); }
+    function isAdmin() {
+      return isSuper() || (signedIn() && exists(cfgDoc('admins')) && myEmail() in get(cfgDoc('admins')).data.get('control', []));
+    }
+    function subPath(uid) { return /databases/$(database)/documents/subs/$(uid); }
+    function subOk(s) {
+      return s.get('status', 'ACTIVE') == 'ACTIVE' && (s.get('unlimited', false) == true || s.expiresAt > request.time);
+    }
+    // Байгууллагын эзэмшигчийн эрх хүчинтэй эсэх (эрхийн бичлэггүй хуучин эзэмшигч — хүчинтэй)
+    function ownerSubOk(o) { return !exists(subPath(o.owner)) || subOk(get(subPath(o.owner)).data); }
+    // Шинэ байгууллага: эрх хүчинтэй, профайлын жагсаалтад нэмэгдсэн, хязгаараас хэтрээгүй
+    function canCreateOrg(orgId) {
+      let s = get(subPath(request.auth.uid)).data;
+      let p = getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data;
+      return subOk(s) && orgId in p.orgIds
+        && (s.get('unlimited', false) == true || p.orgIds.size() <= s.maxOrgs);
+    }
+
     // Баримтын хамгийн эрт огноо хаасан огнооноос хойш байвал «нээлттэй»
     function openDoc(o, d) { return o.get('lockDate', '') == '' || d.get('minDate', '') > o.get('lockDate', ''); }
 
@@ -33,15 +57,16 @@ service cloud.firestore {
       allow read: if signedIn() && (request.auth.uid in resource.data.memberUids
                                     || myEmail() in resource.data.get('invites', []));
 
-      allow create: if signedIn() && verified()
-        && myEmail() in ownerEmails()
+      allow create: if signedIn()
         && request.resource.data.owner == request.auth.uid
         && request.resource.data.memberUids == [request.auth.uid]
-        && request.resource.data.invites is list;
+        && request.resource.data.invites is list
+        && (myEmail() in ownerEmails() || canCreateOrg(orgId));
 
       allow update: if signedIn() && (
-        // Эзэмшигч: бүгдийг засна (эзэмшлийг шилжүүлэхгүй)
+        // Эзэмшигч: бүгдийг засна (эзэмшлийг шилжүүлэхгүй); эрх дууссан бол зөвхөн гишүүн хасах/нэр
         (request.auth.uid == resource.data.owner
+          && (ownerSubOk(resource.data) || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids', 'members', 'invites', 'inviteRoles']))
           && request.resource.data.owner == resource.data.owner
           && request.auth.uid in request.resource.data.memberUids)
         ||
@@ -107,6 +132,76 @@ service cloud.firestore {
         allow delete: if canWrite(orgId);
         allow create, update: if false;
       }
+    }
+
+    // ================= SaaS =================
+    // Нийтийн тохиргоо (үнэ, данс) — нэвтрээгүй хүн ч уншина
+    match /config/public { allow read: if true; allow write: if isSuper(); }
+    match /config/admins { allow read: if signedIn(); allow write: if isSuper(); }
+
+    // Эрх (багц, хугацаа): хэрэглэгч зөвхөн анхны туршилтаа үүсгэнэ, бусдыг админ
+    match /subs/{uid} {
+      allow read: if signedIn();
+      allow create: if isAdmin() || (signedIn() && request.auth.uid == uid
+        && request.resource.data.status == 'ACTIVE'
+        && request.resource.data.expiresAt is timestamp
+        && ((request.resource.data.unlimited == true && myEmail() in ownerEmails())
+          || (request.resource.data.unlimited == false && request.resource.data.plan == 'trial'
+              && request.resource.data.maxOrgs is int && request.resource.data.maxOrgs >= 1 && request.resource.data.maxOrgs <= 5
+              && request.resource.data.expiresAt <= request.time + duration.value(8, 'd'))));
+      allow update: if isAdmin() && request.resource.data.maxOrgs is int && request.resource.data.status in ['ACTIVE', 'SUSPENDED'];
+      allow delete: if isSuper();
+    }
+
+    // Профайл: өөрөө; байгууллагын жагсаалтаас зөвхөн устгасан байгууллагыг хасна
+    match /profiles/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.email == myEmail()
+        && request.resource.data.orgIds is list && request.resource.data.orgIds.size() == 0;
+      allow update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'orgIds'])
+        && request.resource.data.orgIds is list
+        && (request.resource.data.orgIds.hasAll(resource.data.orgIds)
+          || (resource.data.orgIds.removeAll(request.resource.data.orgIds).size() == 1
+              && request.resource.data.orgIds.size() == resource.data.orgIds.size() - 1
+              && !existsAfter(/databases/$(database)/documents/orgs/$(resource.data.orgIds.removeAll(request.resource.data.orgIds)[0]))));
+      allow delete: if isSuper();
+    }
+
+    // Төлбөр: хэрэглэгч PENDING төлөвтэй илгээнэ; батлах/татгалзахыг админ
+    match /payments/{id} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == myEmail()
+        && request.resource.data.status == 'PENDING'
+        && request.resource.data.amount is number && request.resource.data.amount > 0
+        && request.resource.data.cycle in ['MONTHLY', 'ANNUAL']
+        && request.resource.data.createdAt == request.time
+        && (!('receipt' in request.resource.data) || request.resource.data.receipt.size() < 800000)
+        && !('reviewedBy' in request.resource.data);
+      allow update: if isAdmin() && resource.data.status == 'PENDING'
+        && request.resource.data.status in ['APPROVED', 'REJECTED']
+        && request.resource.data.reviewedBy == myEmail()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt', 'reason', 'newExpiry'])
+        && request.resource.data.uid == resource.data.uid && request.resource.data.amount == resource.data.amount;
+      allow delete: if false;
+    }
+
+    // Мэдэгдэл: админ илгээнэ; хэрэглэгч өөрийнх болон бүгдэд гэснийг уншина
+    match /notices/{id} {
+      allow read: if signedIn() && (resource.data.to == 'all' || resource.data.to == request.auth.uid || isAdmin());
+      allow create: if isAdmin() && request.resource.data.by == myEmail() && request.resource.data.at == request.time;
+      allow delete: if isAdmin();
+      allow update: if false;
+    }
+
+    // Админы үйлдлийн бүртгэл: зөвхөн нэмэгдэнэ
+    match /adminLog/{id} {
+      allow read: if isSuper();
+      allow create: if isAdmin() && request.resource.data.by == myEmail() && request.resource.data.at == request.time
+        && request.resource.data.keys().hasOnly(['j', 'by', 'at']);
+      allow update, delete: if false;
     }
   }
 }
