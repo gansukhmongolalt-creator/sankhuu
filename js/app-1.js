@@ -164,8 +164,11 @@ var NAV = [
   ['cps', 'cps', 'Харилцагчийн лавлах'], ['settings?tab=acc', 'acc', 'Дансны төлөвлөгөө'], '-', ['settings', 'settings', 'Тохиргоо'], ['close', 'close', 'Он хаах'], ['help', 'help', 'Гарын авлага']
 ];
 function go(hash) { S.hash = hash; route(); }
+// Хяналтын шалгалтын холбоосын товч нэрс → жинхэнэ хуудас
+var ROUTE_ALIAS = { bs: 'reports?tab=bs', is: 'reports?tab=is', cf: 'reports?tab=cf', eq: 'reports?tab=eq', cit: 'tax?tab=cit', accounts: 'settings?tab=acc' };
 function route() {
   var h = S.hash || 'dash';
+  if (ROUTE_ALIAS[h]) h = S.hash = ROUTE_ALIAS[h];
   var q = h.split('?'); S.route = q[0]; S.params = {};
   (q[1] || '').split('&').forEach(function (kv) { if (!kv) return; var p = kv.split('='); S.params[decodeURIComponent(p[0])] = decodeURIComponent(p[1] || ''); });
   $('#side').classList.remove('open');

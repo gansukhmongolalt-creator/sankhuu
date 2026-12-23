@@ -61,7 +61,7 @@
     return { ok: !suspended && !expired, days: days, expired: expired, suspended: suspended, trial: s.plan === 'trial', exp: exp };
   };
   SA.priceFor = function (plan, cycle, sub) {
-    var monthly = sub && sub.plan === plan.code && sub.lockedPrice ? +sub.lockedPrice : +plan.monthly;
+    var monthly = sub && sub.plan === plan.code && sub.lockedPrice ? Math.min(+sub.lockedPrice, +plan.monthly) : +plan.monthly;
     var disc = +SA.config.annualDiscountMonths || 0;
     return { monthly: monthly, amount: cycle === 'ANNUAL' ? monthly * (12 - disc) : monthly, months: cycle === 'ANNUAL' ? 12 : 1 };
   };
@@ -370,6 +370,11 @@
     return loadOrgs(u).then(function (D) {
       if (tk !== SA.tok) return;
       var st = SA.subState(SA.sub), owned = D.mine.filter(function (o) { return o.data.owner === u.uid; });
+      // Хуучин (SaaS-аас өмнөх) өөрийн байгууллагыг профайлын жагсаалтад нэмнэ — хязгаар, тоо зөв гарна
+      var pids = (SA.profile && SA.profile.orgIds) || [], miss = owned.filter(function (o) { return pids.indexOf(o.id) < 0; }).map(function (o) { return o.id; });
+      if (miss.length) db().collection('profiles').doc(u.uid).update({ orgIds: FV().arrayUnion.apply(null, miss) }).then(function () { SA.profile.orgIds = pids.concat(miss); }, function () { });
+      // Зөвхөн бусдын байгууллагад ажилладаг хүнд өөрийн туршилт/хугацааны анхааруулга хэрэггүй
+      var memberOnly = !owned.length && D.mine.length > 0;
       var limit = SA.sub && SA.sub.unlimited ? '∞' : (SA.sub ? SA.sub.maxOrgs : 0);
       var q = '';
       var card = function (o) {
@@ -378,7 +383,7 @@
         return '<div class="sa-card sa-org" data-open="' + esc(o.id) + '" data-q="' + esc(((d.name || '') + ' ' + (d.regNo || '')).toLowerCase()) + '"><div class="hd"><div class="oic">' + I('info', 20) + '</div><div class="grow"><h3>' + esc(d.name) + '</h3><div class="m">РД: ' + esc(d.regNo || '—') + ' · ' + esc(d.entityType || 'ХХК') + (d.sector ? ' · ' + esc(d.sector) : '') + '</div></div>' + badge + '</div>' +
           '<div class="ft"><span>' + I('cps', 14) + ' ' + (d.memberUids || []).length + ' гишүүн' + (own ? '' : ' · ' + esc(((d.members || {})[d.owner] || {}).email || '')) + '</span><span>' + (own ? '<a href="javascript:void 0" data-del="' + esc(o.id) + '" title="Устгах" style="color:var(--muted);margin-right:12px">' + I('trash', 15) + '</a>' : '') + '<b>Нээх ' + I('arrowR', 14) + '</b></span></div></div>';
       };
-      var html = topBar(headerRight('dash')) + '<div class="sa-wrap" style="padding:26px 20px 60px">' + subBanner(st, D.pending) +
+      var html = topBar(headerRight('dash')) + '<div class="sa-wrap" style="padding:26px 20px 60px">' + (memberOnly && !D.pending ? '' : subBanner(st, D.pending)) +
         D.notes.map(function (n) { return '<div class="sa-note"><span>' + I('bell', 18) + '</span><div class="grow"><b>' + esc(n.title) + '</b>' + esc(n.message) + '<div class="small muted">' + dtstr(tsMs(n.at)) + '</div></div><a href="javascript:void 0" data-seen="' + esc(n.id) + '" title="Нуух">✕</a></div>'; }).join('') +
         '<div class="sa-g4 sa-kpis">' +
         '<div class="sa-card sa-kpi"><div class="l">Миний байгууллага</div><div class="v">' + owned.length + ' <small>/ ' + limit + '</small></div></div>' +
@@ -451,6 +456,7 @@
 
   SA.deleteOrg = function (o) {
     if (!o) return;
+    if (!SA.subState(SA.sub).ok) return SA.toast('Эрхийн хугацаа дууссан/хаагдсан үед байгууллага устгах боломжгүй — эхлээд эрхээ сунгана уу (өгөгдөл хадгалагдсан хэвээр).', 'e');
     SA.confirm('Байгууллага устгах', '«' + o.data.name + '» байгууллага болон түүний БҮХ өгөгдөл (журнал, тайлан, тохиргоо) бүрмөсөн устна. Буцаах боломжгүй.\n\nУстгахаас өмнө байгууллагыг нээж «Тохиргоо → Өгөгдөл, нөөц» хэсгээс нөөц (JSON) татахыг зөвлөж байна.',
       { danger: true, ok: 'Бүрмөсөн устгах', typed: o.data.name }).then(function (y) {
         if (!y) return;

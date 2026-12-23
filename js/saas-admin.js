@@ -166,7 +166,7 @@
           return '<button class="btn sm ' + (filter === f[0] ? 'pri' : '') + '" data-f="' + f[0] + '">' + f[1] + ' (' + n + ')</button>';
         }).join('') + '</div>' +
           (list.length ? '<div class="sa-tw"><table class="sa-t"><thead><tr><th>Илгээсэн</th><th>Хэрэглэгч</th><th>Багц</th><th class="n">Дүн</th><th>Гүйлгээ</th><th>Баримт</th><th>Төлөв</th><th></th></tr></thead><tbody>' + list.map(function (p) {
-            return '<tr><td>' + dtstr(tsMs(p.createdAt)) + '</td><td><b>' + esc(p.email) + '</b><div class="small muted">' + esc(p.name || '') + ' ' + esc(p.phone || '') + '</div></td><td>' + esc(p.planName || p.plan) + ' · ' + (CYCLE[p.cycle] || '') + '</td><td class="n"><b>' + mnt(p.amount) + '</b></td>' +
+            return '<tr><td>' + dtstr(tsMs(p.createdAt)) + '</td><td><b>' + esc(p.email) + '</b><div class="small muted">' + esc(p.name || '') + ' ' + esc(p.phone || '') + '</div></td><td>' + esc(p.planName || p.plan) + ' · ' + (CYCLE[p.cycle] || '') + '</td><td class="n"><b>' + mnt(p.amount) + '</b>' + (function () { var ex = expected(p, D.subs[p.uid]); return p.status === 'PENDING' && ex && (+p.amount || 0) < ex.amount ? '<div class="small" style="color:var(--err)">⚠ үнэ ' + mnt(ex.amount) + '</div>' : ''; })() + '</td>' +
               '<td>' + esc(p.txRef) + '<div class="small muted">' + esc(p.transferDate || '') + (p.note ? ' · ' + esc(p.note) : '') + '</div></td><td>' + (p.receipt ? '<a href="javascript:void 0" data-img="' + esc(p.id) + '">🖼 Харах</a>' : '<span class="muted">—</span>') + '</td>' +
               '<td>' + (STATUS[p.status] || '') + (p.reviewedBy ? '<div class="small muted">' + esc(p.reviewedBy) + '</div>' : '') + (p.reason ? '<div class="small" style="color:var(--err)">' + esc(p.reason) + '</div>' : '') + '</td>' +
               '<td>' + (p.status === 'PENDING' ? '<div class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn sm pri" data-ok="' + esc(p.id) + '">✓ Батлах</button><button class="btn sm" data-no="' + esc(p.id) + '">✕</button></div>' : '') + '</td></tr>';
@@ -179,17 +179,25 @@
       draw();
     });
   }
+  /** Хэрэглэгчийн илгээсэн тоонд итгэхгүй: багц, хугацаа, хязгаар, үнийг тохиргооноос дахин бодно */
+  function expected(p, sub) {
+    var plan = SA.plan(p.plan); if (!plan) return null;
+    var cyc = p.cycle === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY', pr = SA.priceFor(plan, cyc, sub);
+    return { plan: plan, months: cyc === 'ANNUAL' ? 12 : 1, amount: pr.amount, monthly: pr.monthly, maxOrgs: +plan.maxOrgs };
+  }
+  SA.expectedPayment = expected;
   function approve(p, D, done) {
-    var sub = (D.subs[p.uid]) || {}, base = Math.max(Date.now(), tsMs(sub.expiresAt) || 0);
-    var newExp = SA.addMonths(base, +p.months || (p.cycle === 'ANNUAL' ? 12 : 1));
-    SA.confirm('Төлбөр батлах', p.email + '\n' + (p.planName || p.plan) + ' · ' + (CYCLE[p.cycle] || '') + ' · ' + mnt(p.amount) + '\nГүйлгээ: ' + p.txRef + '\n\nБанкны хуулгаас мөнгө орсныг шалгасан уу?\nЭрх ' + dstr(newExp) + ' хүртэл сунгагдана, байгууллагын хязгаар: ' + p.maxOrgs + '.', { ok: '✓ Батлах' }).then(function (y) {
+    var sub = (D.subs[p.uid]) || {}, base = Math.max(Date.now(), tsMs(sub.expiresAt) || 0), ex = expected(p, sub);
+    if (!ex) return SA.toast('«' + p.plan + '» багц тохиргоонд алга — эхлээд «Багц, үнэ» хэсгийг шалгана уу', 'e');
+    var newExp = SA.addMonths(base, ex.months), short = (+p.amount || 0) < ex.amount;
+    SA.confirm('Төлбөр батлах', p.email + '\n' + ex.plan.name + ' · ' + (CYCLE[p.cycle] || '') + ' · илгээсэн дүн ' + mnt(p.amount) + (short ? '\n⚠ БАГЦЫН ҮНЭ ' + mnt(ex.amount) + ' — илгээсэн дүн ' + mnt(ex.amount - p.amount) + '-өөр ДУТУУ!' : '') + '\nГүйлгээ: ' + p.txRef + '\n\nБанкны хуулгаас ' + mnt(ex.amount) + ' орсныг шалгасан уу?\nЭрх ' + dstr(newExp) + ' хүртэл сунгагдана, байгууллагын хязгаар: ' + (+sub.maxOrgsOverride || ex.maxOrgs) + '.', { ok: short ? 'Дутуу ч батлах' : '✓ Батлах', danger: short }).then(function (y) {
       if (!y) return;
       var b = db().batch(), now = SA.TS(Date.now());
-      var su = { plan: p.plan, maxOrgs: +sub.maxOrgsOverride || +p.maxOrgs, expiresAt: SA.TS(newExp), status: 'ACTIVE', unlimited: !!sub.unlimited, lockedPrice: +p.monthly, updatedBy: myEmail(), updatedAt: now };
+      var su = { plan: ex.plan.code, maxOrgs: +sub.maxOrgsOverride || ex.maxOrgs, expiresAt: SA.TS(newExp), status: 'ACTIVE', unlimited: !!sub.unlimited, lockedPrice: ex.monthly, updatedBy: myEmail(), updatedAt: now };
       b.set(db().collection('subs').doc(p.uid), su, { merge: true });
       b.update(db().collection('payments').doc(p.id), { status: 'APPROVED', reviewedBy: myEmail(), reviewedAt: FV().serverTimestamp(), newExpiry: SA.TS(newExp) });
       b.commit().then(function () {
-        SA.notify(p.uid, '✅ Төлбөр баталгаажлаа', (p.planName || p.plan) + ' багц ' + dstr(newExp) + ' хүртэл идэвхжлээ. Баярлалаа!').catch(function () { });
+        SA.notify(p.uid, 'Төлбөр баталгаажлаа', ex.plan.name + ' багц ' + dstr(newExp) + ' хүртэл идэвхжлээ. Баярлалаа!').catch(function () { });
         SA.log('APPROVE_PAYMENT', { payment: p.id, email: p.email, amount: p.amount, plan: p.plan, until: dstr(newExp) });
         p.status = 'APPROVED'; p.reviewedBy = myEmail(); D.subs[p.uid] = Object.assign({}, sub, su);
         SA.toast('✓ Баталгаажлаа — ' + p.email + ' ' + dstr(newExp) + ' хүртэл', 's'); done();
