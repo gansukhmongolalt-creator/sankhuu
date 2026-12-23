@@ -45,6 +45,8 @@
   function db() { return window.FB.db; }
   function myEmail() { var u = window.FB.user; return String((u && u.email) || '').toLowerCase(); }
   function legacy() { return (window.OWNER_EMAILS || []).map(function (e) { return String(e).toLowerCase(); }); }
+  function I(n, sz) { return window.ICO ? window.ICO(n, sz) : ''; }
+  SA.I = I;
   SA.esc = esc; SA.mnt = mnt; SA.tsMs = tsMs; SA.dstr = dstr; SA.dtstr = dtstr; SA.addMonths = addMonths; SA.TS = TS;
   SA.isSuper = function () { return SUPER.indexOf(myEmail()) >= 0; };
   SA.isAdmin = function () { return SA.isSuper() || (SA.admins.control || []).indexOf(myEmail()) >= 0; };
@@ -115,6 +117,14 @@
     '#saas .sa-dark{background:#0f172a;color:#fff;border-radius:14px;padding:16px 18px;margin-top:16px;line-height:1.9;font-size:14px}' +
     '#saas .sa-file{display:flex;align-items:center;gap:8px;border:1px dashed #cbd5e1;border-radius:10px;padding:10px 14px;margin-top:4px;font-weight:400;color:var(--ink2);position:relative;cursor:pointer}#saas .sa-file input{position:absolute;inset:0;opacity:0;cursor:pointer}' +
     '#saas .btn.pri{background:var(--accent);border-color:var(--accent)}#saas .sa-plan .btn:not(.pri){background:#0f172a;color:#fff;border-color:#0f172a}' +
+    '#saas .sa-feat i{color:var(--accent)}#saas .sa-h2c{text-align:center;font-size:26px;margin:8px 0 22px;letter-spacing:-.01em}' +
+    '#saas .btn .ic{flex:none}#saas .sa-bar .btn{display:inline-flex;align-items:center;gap:6px}#saas .sa-banner .bi{display:inline-flex;flex:none}#saas .sa-org .ic{color:var(--accent)}#saas .sa-org .ft b{display:inline-flex;gap:4px;align-items:center}#saas .sa-org .ft span{display:inline-flex;align-items:center;gap:4px}' +
+    '#saas .sa-kpi .v{display:flex;align-items:center;gap:6px;flex-wrap:wrap}' +
+    '#saas :focus-visible{outline:3px solid #a5b4fc;outline-offset:2px;border-radius:10px}' +
+    '@media(max-width:560px){#saas .sa-wrap{padding-left:14px;padding-right:14px}#saas .sa-bar{gap:6px;height:56px}#saas .sa-logo span{display:none}#saas .sa-logo b{font-size:14px;line-height:1.2}#saas .sa-logo i{width:32px;height:32px}' +
+    '#saas .sa-bar .btn{padding:7px 10px;font-size:13px}#saas .sa-bar .lbl{display:none}#saas .sa-top [data-auth=login]{padding:7px 8px}' +
+    '#saas .sa-kpis{grid-template-columns:1fr 1fr;gap:10px}#saas .sa-kpi{padding:14px}#saas .sa-kpi .v{font-size:19px}#saas .sa-kpi .v small{font-size:12px}' +
+    '#saas .sa-banner{flex-wrap:wrap}#saas .sa-banner .btn{width:100%;justify-content:center}#saas .sa-h2c{font-size:21px}#saas .sa-sec h2{font-size:23px}}' +
     '@media(max-width:700px){#saas .sa-hero h1{font-size:30px}#saas .sa-hide-m{display:none}#saas .g2{grid-template-columns:1fr}}';
 
   function root() {
@@ -182,14 +192,14 @@
   // 1. НҮҮР ХУУДАС (нэвтрээгүй)
   // =========================================================
   var FEATURES = [
-    ['📒', 'Журнал ба 361-р тушаалын тайлан', 'СБТ, ОДТ, МГТ, ӨӨТ, гүйлгээ баланс, ерөнхий дэвтэр — журнал бичмэгц шууд гарна.'],
-    ['🏦', 'Банк, касс импорт', 'Хуулгыг Excel-ээс оруулахад данс, харилцагчийг ухаалгаар санал болгож, давхардлыг илрүүлнэ.'],
-    ['🧾', 'Татварын тооцоо', 'ААНОАТ (TT-02), НӨАТ, ХХОАТ, НДШ-ийн сарын нэгтгэл, тайлангийн хугацааны сануулга.'],
-    ['👥', 'Олон байгууллага, баг', 'Нэг данснаас олон харилцагч байгууллага; Gmail-ээр «Засах» / «Зөвхөн харах» эрх өгнө.'],
-    ['🔒', 'Хаалт ба аудит', 'Хаасан үеийн баримт өөрчлөгдөхгүй; хэн, хэзээ, юу хийснийг засах боломжгүй бүртгэнэ.'],
-    ['☁', 'Суулгах шаардлагагүй', 'Хөтөч дээр ажиллана, өгөгдөл үүлэнд найдвартай; Excel рүү бүх тайланг гаргана.'],
-    ['✅', '17 хяналтын шалгуур', 'Тэнцэл, харилцагчийн үлдэгдэл, мөнгөн гүйлгээний код зэргийг автоматаар шалгана.'],
-    ['⚡', 'Хурдан ажил', 'Гүйлгээний загвар, тооны машин, Excel шиг эрэмбэлэх, хөлдөөсөн толгой.']
+    ['journal', 'Журнал ба 361-р тушаалын тайлан', 'СБТ, ОДТ, МГТ, ӨӨТ, гүйлгээ баланс, ерөнхий дэвтэр — журнал бичмэгц шууд гарна.'],
+    ['bank', 'Банк, касс импорт', 'Хуулгыг Excel-ээс оруулахад данс, харилцагчийг ухаалгаар санал болгож, давхардлыг илрүүлнэ.'],
+    ['tax', 'Татварын тооцоо', 'ААНОАТ (TT-02), НӨАТ, ХХОАТ, НДШ-ийн сарын нэгтгэл, тайлангийн хугацааны сануулга.'],
+    ['cps', 'Олон байгууллага, баг', 'Нэг данснаас олон харилцагч байгууллага; Gmail-ээр «Засах» / «Зөвхөн харах» эрх өгнө.'],
+    ['close', 'Хаалт ба аудит', 'Хаасан үеийн баримт өөрчлөгдөхгүй; хэн, хэзээ, юу хийснийг засах боломжгүй бүртгэнэ.'],
+    ['cloud', 'Суулгах шаардлагагүй', 'Хөтөч дээр ажиллана, өгөгдөл үүлэнд найдвартай; Excel рүү бүх тайланг гаргана.'],
+    ['check', '17 хяналтын шалгуур', 'Тэнцэл, харилцагчийн үлдэгдэл, мөнгөн гүйлгээний код зэргийг автоматаар шалгана.'],
+    ['zap', 'Хурдан ажил', 'Гүйлгээний загвар, тооны машин, Excel шиг эрэмбэлэх, хөлдөөсөн толгой.']
   ];
   function plansHtml(cycle, sub, mode) {
     var disc = +SA.config.annualDiscountMonths || 0;
@@ -210,12 +220,12 @@
     var render = function () {
       SA.page(topBar('<button class="btn ghost" data-auth="login">Нэвтрэх</button><button class="btn pri" data-auth="register">Үнэгүй турших</button>') +
         '<div class="sa-wrap">' +
-        '<div class="sa-hero"><span class="sa-pill">🇲🇳 НББОУС · Сангийн сайдын 361-р тушаалын маягт</span>' +
+        '<div class="sa-hero"><span class="sa-pill">НББОУС · Сангийн сайдын 361-р тушаалын маягт</span>' +
         '<h1>Олон байгууллагын санхүүг<br><em>нэг дороос</em> хөтөл</h1>' +
         '<p>Журнал бичилтээс санхүүгийн болон татварын тайлан хүртэл — гэрээт нягтлан бодогч, санхүүгийн компанид зориулсан үүлэн программ. Суулгах шаардлагагүй.</p>' +
         '<div class="sa-cta"><button class="btn pri" data-auth="register">' + (+c.trialDays || 7) + ' хоног үнэгүй туршиж үзэх →</button><button class="btn" data-go-sec="price">Үнийн санал харах</button></div>' +
         '<p class="small muted" style="margin-top:12px">Карт шаардахгүй · Google данс эсвэл имэйлээр 30 секундэд бүртгүүлнэ</p></div>' +
-        '<div class="sa-g4">' + FEATURES.map(function (f) { return '<div class="sa-card sa-feat"><i>' + f[0] + '</i><b>' + esc(f[1]) + '</b><p>' + esc(f[2]) + '</p></div>'; }).join('') + '</div>' +
+        '<h2 class="sa-h2c">Нягтлан бодогчид хэрэгтэй бүх зүйл нэг дор</h2><div class="sa-g4">' + FEATURES.map(function (f) { return '<div class="sa-card sa-feat"><i>' + I(f[0], 21) + '</i><b>' + esc(f[1]) + '</b><p>' + esc(f[2]) + '</p></div>'; }).join('') + '</div>' +
         '<div class="sa-sec" id="price"><h2>Үнийн санал</h2><p class="sa-sub">Жилээр төлбөл ' + (+c.annualDiscountMonths || 0) + ' сарын хөнгөлөлттэй · Эхний ' + (+c.trialDays || 7) + ' хоног үнэгүй</p>' +
         '<div style="text-align:center;margin-bottom:22px"><div class="sa-toggle"><button data-cy="MONTHLY" class="' + (cycle === 'MONTHLY' ? 'on' : '') + '">Сараар</button><button data-cy="ANNUAL" class="' + (cycle === 'ANNUAL' ? 'on' : '') + '">Жилээр −' + (+c.annualDiscountMonths || 0) + ' сар</button></div></div>' +
         '<div class="sa-g4">' + plansHtml(cycle, null, 'trial') + '</div>' +
@@ -309,10 +319,10 @@
   function headerRight(active) {
     var u = window.FB.user;
     return '<span class="small muted sa-hide-m" style="text-align:right;line-height:1.3">' + esc((SA.profile && SA.profile.name) || u.displayName || '') + '<br>' + esc(u.email || '') + '</span>' +
-      (active !== 'dash' ? '<button class="btn" data-nav="">🏢 Байгууллагууд</button>' : '') +
-      (active !== 'billing' && !(SA.sub && SA.sub.unlimited) ? '<button class="btn" data-nav="billing" style="border-color:#bfe3e1;background:var(--accent-bg);color:var(--accent)">💳 Эрх сунгах</button>' : '') +
-      (SA.isAdmin() && active !== 'admin' ? '<button class="btn" data-nav="admin">🛡 Админ</button>' : '') +
-      '<button class="btn ghost" id="saOut" title="Гарах">Гарах</button>';
+      (active !== 'dash' ? '<button class="btn" data-nav="" title="Байгууллагууд">' + I('info', 16) + '<span class="lbl">Байгууллагууд</span></button>' : '') +
+      (active !== 'billing' && !(SA.sub && SA.sub.unlimited) ? '<button class="btn" data-nav="billing" style="border-color:#c7d2fe;background:var(--accent-bg);color:var(--accent)" title="Эрх сунгах">' + I('card', 16) + '<span class="lbl">Эрх сунгах</span></button>' : '') +
+      (SA.isAdmin() && active !== 'admin' ? '<button class="btn" data-nav="admin" title="Админ">' + I('shield', 16) + '<span class="lbl">Админ</span></button>' : '') +
+      '<button class="btn ghost" id="saOut" title="Гарах">' + I('logout', 16) + '<span class="lbl">Гарах</span></button>';
   }
   SA.headerRight = headerRight;
   SA.wireHeader = function () {
@@ -321,12 +331,12 @@
     var o = $('#saOut'); if (o) o.onclick = function () { window.FB.auth.signOut().then(function () { location.href = location.pathname; }); };
   };
   function subBanner(st, pending) {
-    if (st.suspended) return '<div class="sa-banner err"><span style="font-size:22px">⛔</span><div class="grow"><b>Таны эрх түр хаагдсан байна</b>Админтай холбогдоно уу. Өгөгдөл тань бүрэн хадгалагдаж байгаа, зөвхөн харах горимд ажиллана.</div></div>';
-    if (st.expired) return '<div class="sa-banner err"><span style="font-size:22px">⚠</span><div class="grow"><b>' + (SA.sub.plan === 'trial' ? 'Туршилтын хугацаа дууссан' : 'Эрхийн хугацаа дууссан') + '</b>Шинэ бичилт хийхийн тулд эрхээ сунгана уу. Өгөгдөл тань бүрэн хадгалагдаж байгаа (зөвхөн харах).</div><button class="btn danger solid" data-nav="billing">Эрх сунгах</button></div>' +
-      (pending ? '<div class="sa-banner warn"><span>⏳</span><div class="grow">Таны илгээсэн төлбөр админы баталгаажуулалтыг хүлээж байна.</div></div>' : '');
-    if (pending) return '<div class="sa-banner warn"><span style="font-size:20px">⏳</span><div class="grow"><b>Төлбөр шалгагдаж байна</b>Админ баталгаажуулмагц эрх автоматаар сунгагдана.</div></div>';
-    if (st.trial) return '<div class="sa-banner info"><span style="font-size:20px">🧪</span><div class="grow"><b>Туршилтын хугацаа: ' + Math.max(st.days, 0) + ' хоног үлдсэн</b>Бүх боломжийг үнэгүй ашиглаж байна. Туршилт дуусахаас өмнө багцаа сонгоорой.</div><button class="btn pri" data-nav="billing">Багц сонгох</button></div>';
-    if (!st.unlimited && st.days <= 7) return '<div class="sa-banner warn"><span style="font-size:20px">⏰</span><div class="grow"><b>Эрх ' + st.days + ' хоногийн дараа дуусна</b>Тасралтгүй ажиллахын тулд урьдчилан сунгаарай.</div><button class="btn" data-nav="billing">Сунгах</button></div>';
+    if (st.suspended) return '<div class="sa-banner err"><span class="bi">' + I('alert', 22) + '</span><div class="grow"><b>Таны эрх түр хаагдсан байна</b>Админтай холбогдоно уу. Өгөгдөл тань бүрэн хадгалагдаж байгаа, зөвхөн харах горимд ажиллана.</div></div>';
+    if (st.expired) return '<div class="sa-banner err"><span class="bi">' + I('alert', 22) + '</span><div class="grow"><b>' + (SA.sub.plan === 'trial' ? 'Туршилтын хугацаа дууссан' : 'Эрхийн хугацаа дууссан') + '</b>Шинэ бичилт хийхийн тулд эрхээ сунгана уу. Өгөгдөл тань бүрэн хадгалагдаж байгаа (зөвхөн харах).</div><button class="btn danger solid" data-nav="billing">Эрх сунгах</button></div>' +
+      (pending ? '<div class="sa-banner warn"><span class="bi">' + I('clock', 20) + '</span><div class="grow">Таны илгээсэн төлбөр админы баталгаажуулалтыг хүлээж байна.</div></div>' : '');
+    if (pending) return '<div class="sa-banner warn"><span class="bi">' + I('clock', 20) + '</span><div class="grow"><b>Төлбөр шалгагдаж байна</b>Админ баталгаажуулмагц эрх автоматаар сунгагдана.</div></div>';
+    if (st.trial) return '<div class="sa-banner info"><span class="bi">' + I('flask', 20) + '</span><div class="grow"><b>Туршилтын хугацаа: ' + Math.max(st.days, 0) + ' хоног үлдсэн</b>Бүх боломжийг үнэгүй ашиглаж байна. Туршилт дуусахаас өмнө багцаа сонгоорой.</div><button class="btn pri" data-nav="billing">Багц сонгох</button></div>';
+    if (!st.unlimited && st.days <= 7) return '<div class="sa-banner warn"><span class="bi">' + I('clock', 20) + '</span><div class="grow"><b>Эрх ' + st.days + ' хоногийн дараа дуусна</b>Тасралтгүй ажиллахын тулд урьдчилан сунгаарай.</div><button class="btn" data-nav="billing">Сунгах</button></div>';
     return '';
   }
   SA.subBanner = subBanner;
@@ -356,29 +366,31 @@
     var u = window.FB.user;
     SA.page(topBar(headerRight('dash')) + '<div class="sa-wrap" style="padding:26px 20px"><div class="muted">Ачаалж байна…</div></div>');
     SA.wireHeader();
+    var tk = SA.tok;
     return loadOrgs(u).then(function (D) {
+      if (tk !== SA.tok) return;
       var st = SA.subState(SA.sub), owned = D.mine.filter(function (o) { return o.data.owner === u.uid; });
       var limit = SA.sub && SA.sub.unlimited ? '∞' : (SA.sub ? SA.sub.maxOrgs : 0);
       var q = '';
       var card = function (o) {
         var d = o.data, own = d.owner === u.uid, role = own ? 'owner' : (((d.members || {})[u.uid] || {}).role === 'viewer' ? 'viewer' : 'editor');
-        var badge = { owner: '<span class="sa-badge acc">👑 Эзэмшигч</span>', editor: '<span class="sa-badge info">✏ Засах</span>', viewer: '<span class="sa-badge">👁 Харах</span>' }[role];
-        return '<div class="sa-card sa-org" data-open="' + esc(o.id) + '" data-q="' + esc(((d.name || '') + ' ' + (d.regNo || '')).toLowerCase()) + '"><div class="hd"><div class="ic">🏢</div><div class="grow"><h3>' + esc(d.name) + '</h3><div class="m">РД: ' + esc(d.regNo || '—') + ' · ' + esc(d.entityType || 'ХХК') + (d.sector ? ' · ' + esc(d.sector) : '') + '</div></div>' + badge + '</div>' +
-          '<div class="ft"><span>👥 ' + (d.memberUids || []).length + ' гишүүн' + (own ? '' : ' · ' + esc(((d.members || {})[d.owner] || {}).email || '')) + '</span><span>' + (own ? '<a href="javascript:void 0" data-del="' + esc(o.id) + '" title="Устгах" style="color:var(--muted);margin-right:12px">🗑</a>' : '') + '<b>Нээх →</b></span></div></div>';
+        var badge = { owner: '<span class="sa-badge acc">Эзэмшигч</span>', editor: '<span class="sa-badge info">Засах эрх</span>', viewer: '<span class="sa-badge">Зөвхөн харах</span>' }[role];
+        return '<div class="sa-card sa-org" data-open="' + esc(o.id) + '" data-q="' + esc(((d.name || '') + ' ' + (d.regNo || '')).toLowerCase()) + '"><div class="hd"><div class="ic">' + I('info', 20) + '</div><div class="grow"><h3>' + esc(d.name) + '</h3><div class="m">РД: ' + esc(d.regNo || '—') + ' · ' + esc(d.entityType || 'ХХК') + (d.sector ? ' · ' + esc(d.sector) : '') + '</div></div>' + badge + '</div>' +
+          '<div class="ft"><span>' + I('cps', 14) + ' ' + (d.memberUids || []).length + ' гишүүн' + (own ? '' : ' · ' + esc(((d.members || {})[d.owner] || {}).email || '')) + '</span><span>' + (own ? '<a href="javascript:void 0" data-del="' + esc(o.id) + '" title="Устгах" style="color:var(--muted);margin-right:12px">' + I('trash', 15) + '</a>' : '') + '<b>Нээх ' + I('arrowR', 14) + '</b></span></div></div>';
       };
       var html = topBar(headerRight('dash')) + '<div class="sa-wrap" style="padding:26px 20px 60px">' + subBanner(st, D.pending) +
-        D.notes.map(function (n) { return '<div class="sa-note"><span>📢</span><div class="grow"><b>' + esc(n.title) + '</b>' + esc(n.message) + '<div class="small muted">' + dtstr(tsMs(n.at)) + '</div></div><a href="javascript:void 0" data-seen="' + esc(n.id) + '" title="Нуух">✕</a></div>'; }).join('') +
-        '<div class="sa-g4">' +
+        D.notes.map(function (n) { return '<div class="sa-note"><span>' + I('bell', 18) + '</span><div class="grow"><b>' + esc(n.title) + '</b>' + esc(n.message) + '<div class="small muted">' + dtstr(tsMs(n.at)) + '</div></div><a href="javascript:void 0" data-seen="' + esc(n.id) + '" title="Нуух">✕</a></div>'; }).join('') +
+        '<div class="sa-g4 sa-kpis">' +
         '<div class="sa-card sa-kpi"><div class="l">Миний байгууллага</div><div class="v">' + owned.length + ' <small>/ ' + limit + '</small></div></div>' +
         '<div class="sa-card sa-kpi"><div class="l">Хандах эрхтэй нийт</div><div class="v" style="color:var(--ok)">' + D.mine.length + '</div></div>' +
         '<div class="sa-card sa-kpi"><div class="l">Одоогийн багц</div><div class="v" style="color:var(--accent)">' + esc(SA.planName(SA.sub)) + '</div></div>' +
-        '<div class="sa-card sa-kpi"><div class="l">Эрх дуусах</div><div class="v" style="font-size:19px;' + (st.ok ? '' : 'color:var(--err)') + '">📅 ' + (st.unlimited || st.legacy ? 'Хугацаагүй' : dstr(st.exp)) + (st.unlimited || st.legacy ? '' : ' <small>(' + (st.days >= 0 ? st.days + ' хоног' : 'дууссан') + ')</small>') + '</div></div></div>' +
-        (D.invited.length ? '<div class="sa-h"><h2>📩 Танд ирсэн урилга</h2></div><div class="sa-g3">' + D.invited.map(function (o) {
-          var em = String(u.email || '').toLowerCase(), r = ((o.data.inviteRoles || {})[em]) === 'viewer' ? '👁 Зөвхөн харах' : '✏ Засах';
+        '<div class="sa-card sa-kpi"><div class="l">Эрх дуусах</div><div class="v" style="font-size:19px;' + (st.ok ? '' : 'color:var(--err)') + '">' + I('calendar', 18) + ' ' + (st.unlimited || st.legacy ? 'Хугацаагүй' : dstr(st.exp)) + (st.unlimited || st.legacy ? '' : ' <small>(' + (st.days >= 0 ? st.days + ' хоног' : 'дууссан') + ')</small>') + '</div></div></div>' +
+        (D.invited.length ? '<div class="sa-h"><h2>Танд ирсэн урилга</h2></div><div class="sa-g3">' + D.invited.map(function (o) {
+          var em = String(u.email || '').toLowerCase(), r = ((o.data.inviteRoles || {})[em]) === 'viewer' ? '«Зөвхөн харах»' : '«Засах»';
           return '<div class="sa-card"><div class="row"><div class="grow"><b>' + esc(o.data.name) + '</b><div class="small muted">' + r + ' эрхээр урьсан</div></div><button class="btn pri" data-join="' + esc(o.id) + '">Нэгдэх</button></div></div>';
         }).join('') + '</div>' : '') +
         '<div class="sa-h"><h2>Байгууллагууд</h2><div class="sa-search"><input class="inp" id="saQ" placeholder="Нэр, регистрээр хайх…"></div><span class="grow"></span><button class="btn pri" id="saNew">＋ Шинэ байгууллага</button></div>' +
-        (D.mine.length ? '<div class="sa-g3" id="saOrgs">' + D.mine.map(card).join('') + '</div>' : '<div class="sa-empty"><div style="font-size:36px">🏢</div><p>Одоогоор байгууллага алга байна.<br>«＋ Шинэ байгууллага» дарж эхний харилцагчаа нэмнэ үү.</p></div>') +
+        (D.mine.length ? '<div class="sa-g3" id="saOrgs">' + D.mine.map(card).join('') + '</div>' : '<div class="sa-empty"><div style="color:var(--accent)">' + I('info', 36) + '</div><p>Одоогоор байгууллага алга байна.<br>«＋ Шинэ байгууллага» дарж эхний харилцагчаа нэмнэ үү.</p></div>') +
         '</div>';
       SA.page(html); SA.wireHeader();
       $('#saQ').oninput = function () { q = this.value.trim().toLowerCase(); $$('[data-q]').forEach(function (c) { c.style.display = !q || c.dataset.q.indexOf(q) >= 0 ? '' : 'none'; }); };
@@ -458,7 +470,9 @@
   };
 
   // ---------- маршрут (#billing, #admin) ----------
+  SA.tok = 0;
   SA.route = function () {
+    SA.tok++;
     var h = location.hash.replace(/^#/, '');
     if (h.indexOf('billing') === 0) return SA.billing ? SA.billing() : SA.dashboard();
     if (h.indexOf('admin') === 0 && SA.isAdmin()) return SA.admin ? SA.admin(h.split('/')[1]) : SA.dashboard();
