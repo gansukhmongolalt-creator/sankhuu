@@ -104,7 +104,12 @@
   // ---------- 3. Эхлүүлэх ----------
   function start(u, org) {
     localStorage.setItem('fb-org-' + u.uid, org.id);
-    FB.org = org; FB.orgData = org.data;
+    FB.org = org;
+    // Дээд мөрийн «байгууллага солих» жагсаалт
+    FB.db.collection('orgs').where('memberUids', 'array-contains', u.uid).get().then(function (q) {
+      FB.myOrgs = q.docs.map(function (d) { var x = d.data(); return { id: d.id, name: x.name || '', regNo: x.regNo || '' }; }).sort(function (a, b) { return a.name.localeCompare(b.name, 'mn'); });
+      if (window.onStoreStatus) window.onStoreStatus();
+    }, function () { }); FB.orgData = org.data;
     window.ME_NAME = u.displayName || u.email || '';
     FB.db.collection('orgs').doc(org.id).onSnapshot(function (d) {
       if (!d.exists) return; FB.orgData = d.data();

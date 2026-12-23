@@ -1,54 +1,148 @@
 // ============================================================
 VIEWS.journal = function (el) {
-  var r = S.res, P = S.params;
+  var r = S.res, P = S.params, d = S.data;
   var f = P.f || '', q = (P.q || '').toLowerCase(), m = P.m || '', acc = P.acc || '';
   var rows = r.rows.filter(function (x) {
     if (f === 'error' && !x.errors.length) return false;
     if (f === 'warn' && !x.warns.length) return false;
-    if (f === 'info' && !x.infos.length) return false;
     if (m && +String(x.date).substr(5, 2) !== +m) return false;
     if (acc && x.dt !== acc && x.kt !== acc) return false;
     if (q) { var hay = [x.date, x.doc, x.desc, x.dt, x.kt, accName(x.dt), accName(x.kt), x.amt, cpName(x.cpEff)].join(' ').toLowerCase(); if (hay.indexOf(q) < 0) return false; }
     return true;
   }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : (a.doc < b.doc ? -1 : a.doc > b.doc ? 1 : a._i - b._i); });
+  // Гарчиг дээр дарж эрэмбэлэх
   if (S.jSort) {
     var jk = S.jSort.k, jd = S.jSort.dir === 'desc' ? -1 : 1;
-    var jv = function (x) {
-      if (jk === 'cp') return cpName(x.cpEff); if (jk === 'dt' || jk === 'kt') return x[jk] + ' ' + accName(x[jk]);
-      if (jk === 'status') return x.errors.length ? 0 : x.warns.length ? 1 : x.infos.length ? 2 : 3;
-      return x[jk];
-    };
+    var jv = function (x) { if (jk === 'cp') return cpName(x.cpEff); if (jk === 'dt' || jk === 'kt') return x[jk] + ' ' + accName(x[jk]); if (jk === 'cf') return x.cfCode || ''; if (jk === 'status') return x.errors.length ? 0 : x.warns.length ? 1 : 2; return x[jk]; };
     rows.sort(function (a, b) { var A = jv(a), B = jv(b); var c = typeof A === 'number' && typeof B === 'number' ? A - B : String(A == null ? '' : A).localeCompare(String(B == null ? '' : B), 'mn', { numeric: true }); return c * jd || a._i - b._i; });
   }
-  var total = rows.reduce(function (s, x) { return s + (x.ok ? x.amt : 0); }, 0);
-  var shown = rows.slice(0, S.jPage);
+  var all = r.rows, sDt = 0, sKt = 0;
+  all.forEach(function (x) { if (x.dt) sDt += +x.amt || 0; if (x.kt) sKt += +x.amt || 0; });
+  var diff = Math.round((sDt - sKt) * 100) / 100, shown = rows.slice(0, S.jPage);
+  var ro = window.FB && window.FB.canWrite && !window.FB.canWrite();
+  var defDate = S.lastEntryDate || (d.info.end && today() > d.info.end ? d.info.end : today());
   var months = '<option value="">Бүх сар</option>' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (i) { return '<option value="' + i + '"' + (+m === i ? ' selected' : '') + '>' + i + '-р сар</option>'; }).join('');
-  var fl = [['', 'Бүгд'], ['error', '❌ Алдаатай (' + r.summary.errorRows + ')'], ['warn', '⚠ Анхааруулга (' + r.summary.warnRows + ')'], ['info', 'ℹ Үеэс гадуур']];
-  var h = page('Журнал бичилт', 'Нэг мөр = нэг Дт, нэг Кт, нэг дүн. Нийлмэл бичилт (НӨАТ, цалин) — нэг баримтад олон мөр. Баримтын дугаар автоматаар (КО/КЗ/БО/БЗ/ЖБ).',
-    '<button class="btn" id="jImp">📋 Excel-ээс буулгах</button>' + exportTools('Журнал', '#tJ') + '<button class="btn pri" id="jNew">＋ Шинэ бичилт <span class="small" style="opacity:.7">(N)</span></button>');
-  h += '<div class="row mb"><input class="inp" id="jQ" placeholder="🔍 Хайх: утга, данс, дүн, баримт, харилцагч…" value="' + esc(P.q || '') + '" style="max-width:340px"><select class="inp" id="jM" style="width:130px">' + months + '</select>' +
-    '<input class="inp" id="jAcc" list="dlAcc" placeholder="Данс шүүх" value="' + esc(acc ? accLabel(acc) : '') + '" style="width:230px">' +
-    fl.map(function (x) { return '<span class="chip link ' + (f === x[0] ? 'info' : 'gray') + '" data-f="' + x[0] + '">' + x[1] + '</span>'; }).join('') +
-    '<span class="grow"></span><span class="muted small">' + rows.length + ' мөр · Нийт ' + fmt(total) + '</span></div>';
-  var prevDoc = null;
-  h += '<div class="tbl-wrap" style="max-height:calc(100vh - 260px)"><table class="t" id="tJ"><thead><tr><th>№</th><th>Огноо</th><th>Баримт №</th><th>Гүйлгээний утга</th><th>Дебет данс</th><th>Кредит данс</th><th class="num">Дүн (₮)</th><th>Харилцагч</th><th>МГТ</th><th></th></tr></thead><tbody>' +
-    shown.map(function (x, i) {
-      var key = x.date + x.doc; var gs = key !== prevDoc; prevDoc = key;
-      var msg = x.errors.concat(x.warns, x.infos).join(' · ');
-      var ico = x.errors.length ? '❌' : x.warns.length ? '⚠️' : x.infos.length ? 'ℹ️' : (x.locked ? '🔒' : '');
-      return '<tr class="click ' + (x.errors.length ? 'err ' : x.warns.length ? 'warn ' : '') + (gs ? 'grpstart' : '') + '" data-grp="' + esc(x.grp) + '" data-i="' + x._i + '" title="' + esc(msg) + '"><td class="muted small">' + (x._i + 1) + '</td><td style="white-space:nowrap">' + esc(x.date) + '</td><td><b>' + esc(x.doc) + '</b></td><td class="wrap">' + esc(x.desc) + (msg ? '<div class="small" style="color:' + (x.errors.length ? 'var(--err)' : 'var(--warn)') + '">' + esc(msg) + '</div>' : '') + '</td><td>' + esc(accLabel(x.dt)) + '</td><td>' + esc(accLabel(x.kt)) + '</td>' + numCell(x.amt) + '<td class="small">' + esc(cpName(x.cpEff)) + (x.cpAuto ? ' <span class="muted">(авто)</span>' : '') + '</td><td class="small">' + esc(x.cfCode || '') + '</td><td>' + ico + '</td></tr>';
-    }).join('') + '</tbody><tfoot><tr><td colspan="6">Нийт (' + rows.length + ' мөр)</td>' + numCell(total) + '<td colspan="3"></td></tr></tfoot></table></div>' +
-    (rows.length > shown.length ? '<div class="row mt"><button class="btn" id="jMore">Цааш харах (' + (rows.length - shown.length) + ' мөр)</button></div>' : '');
+  var h = '';
+  if (!ro) h += '<div class="card jnew"><div class="hd2"><h3>Шинэ бичилт</h3><span class="saved" id="jSaved">' + ICO('check', 16) + ' Хадгалагдсан</span></div>' +
+    '<div class="jform">' +
+    '<label>Огноо<input class="inp" type="date" id="nDate" value="' + esc(defDate) + '"></label>' +
+    '<label>Баримт №<input class="inp" id="nDoc" placeholder="Авто"></label>' +
+    '<label class="w2">Гүйлгээний утга<input class="inp" id="nDesc" list="dlTpl" placeholder="Загвараас сонгох эсвэл бичих…" autocomplete="off"></label>' +
+    '<label>Дебет данс<input class="inp" id="nDt" list="dlAcc" placeholder="-- Дебет --" autocomplete="off"></label>' +
+    '<label>Кредит данс<input class="inp" id="nKt" list="dlAcc" placeholder="-- Кредит --" autocomplete="off"></label>' +
+    '<label>Дүн (₮)<input class="inp num" id="nAmt" inputmode="decimal" placeholder="0" autocomplete="off"></label>' +
+    '<label>Харилцагч<input class="inp" id="nCp" list="dlCp" placeholder="—" autocomplete="off"></label></div>' +
+    '<div class="jbtns"><button class="btn" id="jImp">' + ICO('upload', 16) + ' Excel импорт</button><button class="btn" id="jBank" data-go="bank">' + ICO('bank', 16) + ' Банк, касс импорт</button>' +
+    '<span class="grow"></span><button class="btn amber" id="jMulti" title="НӨАТ, цалин зэрэг олон мөртэй баримт">' + ICO('layers', 16) + ' Нийлмэл бичилт</button><button class="btn green" id="jAdd">' + ICO('save', 16) + ' Хадгалах</button></div></div>';
+  h += '<div class="jstat"><span>Нийт мөр: <b>' + all.length + '</b></span><span>Нийт Дт: <span class="g">' + fmt(sDt) + ' ₮</span></span><span>Нийт Кт: <span class="g">' + fmt(sKt) + ' ₮</span></span><span>Зөрүү: <span class="' + (diff ? 'r' : 'g') + '">' + (diff ? fmt(diff) : '0') + ' ₮</span></span>' +
+    '<span class="grow"></span><select class="inp" id="jM">' + months + '</select>' + (acc ? '<span class="chip info link" id="jAccX" title="Шүүлтүүр арилгах">' + esc(accLabel(acc)) + ' ✕</span>' : '') +
+    '<input class="inp" id="jQ" placeholder="Хайх…" value="' + esc(P.q || '') + '"><button class="btn' + (f === 'error' ? ' on' : '') + '" id="jErr">' + ICO('filter', 15) + ' Алдаа (' + r.summary.errorRows + ')</button><button class="btn" id="jX" title="Excel татах">' + ICO('download', 15) + '</button></div>';
+  var prev = null;
+  var TH = [['_i', '№', ''], ['date', 'Огноо', 'width:132px'], ['doc', 'Баримт №', 'width:96px'], ['desc', 'Гүйлгээний утга', ''], ['dt', 'Дебет данс', 'width:170px'], ['kt', 'Кредит данс', 'width:170px'], ['amt', 'Дүн (₮)', 'width:146px;text-align:right'], ['cp', 'Харилцагч', 'width:150px'], ['cf', 'МГТ код', 'width:92px'], ['dt', 'Дт код', ''], ['kt', 'Кт код', ''], ['status', 'Төлөв', ''], ['', '', '']];
+  h += '<div class="jgrid-wrap"><table class="jg" id="tJG"><thead><tr>' + TH.map(function (t) { var on = S.jSort && S.jSort.k === t[0] && t[0]; return '<th' + (t[0] ? ' data-js="' + t[0] + '" class="srt"' : '') + ' style="' + t[2] + '" title="' + (t[0] ? 'Дарж эрэмбэлэх' : '') + '">' + t[1] + (t[0] ? '<span class="si">' + (on ? (S.jSort.dir === 'desc' ? '▼' : '▲') : '↕') + '</span>' : '') + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    shown.map(function (x) {
+      var dis = (x.locked || ro) ? ' disabled' : '', gs = x.grp !== prev; prev = x.grp;
+      var msg = x.errors.concat(x.warns).join(' · ');
+      var cpv = x.cp ? x.cp + ' ' + cpName(x.cp) : '';
+      return '<tr data-i="' + x._i + '" data-grp="' + esc(x.grp) + '" class="' + (x.errors.length ? 'err ' : '') + (x.locked ? 'lk ' : '') + (gs ? 'grpstart' : '') + '"><td class="i">' + (x._i + 1) + '</td>' +
+        '<td><input class="c" type="date" data-k="date" value="' + esc(x.date) + '"' + dis + '></td>' +
+        '<td><input class="c" data-k="doc" value="' + esc(x.doc) + '"' + dis + ' title="Баримтын дугаарыг өөрчлөхөд бүх мөрөнд нь хамаарна"></td>' +
+        '<td><input class="c" data-k="desc" value="' + esc(x.desc) + '" title="' + esc(x.desc) + '"' + dis + '></td>' +
+        '<td><input class="c sel" list="dlAcc" data-k="dt" value="' + esc(accLabel(x.dt)) + '" title="' + esc(accLabel(x.dt)) + '"' + dis + '></td>' +
+        '<td><input class="c sel" list="dlAcc" data-k="kt" value="' + esc(accLabel(x.kt)) + '" title="' + esc(accLabel(x.kt)) + '"' + dis + '></td>' +
+        '<td><input class="c n" data-k="amt" inputmode="decimal" value="' + esc(fmtN(x.amt)) + '"' + dis + '></td>' +
+        '<td><input class="c sel" list="dlCp" data-k="cp" value="' + esc(cpv) + '" placeholder="' + (x.cpAuto ? esc(cpName(x.cpEff)) + ' (авто)' : '—') + '"' + dis + '></td>' +
+        '<td><input class="c sel" list="dlCf" data-k="cf" value="' + esc(x.cfCode || '') + '" placeholder="—"' + dis + '></td>' +
+        '<td class="cd">' + esc(x.dt || '') + '</td><td class="cd">' + esc(x.kt || '') + '</td>' +
+        '<td class="stt ' + (x.errors.length ? 'bad' : 'ok') + '" title="' + esc(msg) + '">' + (x.locked ? '🔒' : x.errors.length ? 'Алдаа' : x.warns.length ? '<span style="color:var(--warn)">Анхаар</span>' : 'OK') + '</td>' +
+        '<td class="acts">' + (dis ? '' : '<button class="del" data-del="' + x._i + '" title="Мөр устгах">' + ICO('trash', 15) + '</button>') + '<button class="del" data-open="' + esc(x.grp) + '" title="Баримтыг бүтнээр нь нээх">' + ICO('layers', 15) + '</button></td></tr>';
+    }).join('') + (shown.length ? '' : '<tr><td colspan="13" style="text-align:center;padding:40px;color:var(--muted)">Бичилт алга. Дээрх «Шинэ бичилт» хэсгээс эхлээрэй.</td></tr>') + '</tbody></table></div>' +
+    (rows.length > shown.length ? '<div class="row mt"><button class="btn" id="jMore">Цааш харах (' + (rows.length - shown.length) + ' мөр)</button><span class="muted small">' + rows.length + ' мөрөөс ' + shown.length + '</span></div>' : '');
   el.innerHTML = h;
+
   var setP = function (k, v) { var p = JSON.parse(JSON.stringify(S.params)); if (v) p[k] = v; else delete p[k]; go('journal?' + Object.keys(p).map(function (k) { return k + '=' + encodeURIComponent(p[k]); }).join('&')); };
   var qt; $('#jQ').oninput = function () { var v = this.value; clearTimeout(qt); qt = setTimeout(function () { setP('q', v); setTimeout(function () { var i = $('#jQ'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 0); }, 350); };
   $('#jM').onchange = function () { setP('m', this.value); };
-  $('#jAcc').onchange = function () { setP('acc', codeOf(this.value)); };
-  $$('[data-f]').forEach(function (c) { c.onclick = function () { setP('f', c.dataset.f); }; });
-  $$('#tJ tbody tr').forEach(function (tr) { tr.onclick = function () { openEntry(tr.dataset.grp, +tr.dataset.i); }; });
-  $('#jNew').onclick = function () { openEntry(); };
-  $('#jImp').onclick = openImport;
+  if ($('#jAccX')) $('#jAccX').onclick = function () { setP('acc', ''); };
+  $('#jErr').onclick = function () { setP('f', f === 'error' ? '' : 'error'); };
+  $('#jX').onclick = function () {
+    var aoa = [['№', 'Огноо', 'Баримт №', 'Гүйлгээний утга', 'Дт', 'Дебет данс', 'Кт', 'Кредит данс', 'Дүн', 'Харилцагч', 'МГТ код', 'Төлөв']].concat(rows.map(function (x) { return [x._i + 1, x.date, x.doc, x.desc, x.dt, accName(x.dt), x.kt, accName(x.kt), +x.amt || 0, cpName(x.cpEff), x.cfCode || '', x.errors.length ? x.errors.join('; ') : 'OK']; }));
+    if (window.XLSX) { var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Журнал'); XLSX.writeFile(wb, 'Журнал_' + (d.info.name || '') + '.xlsx'); } else downloadCSV('Журнал', aoa);
+  };
   if ($('#jMore')) $('#jMore').onclick = function () { S.jPage += 500; render(); };
+  $$('#tJG th[data-js]').forEach(function (th) { th.onclick = function () { var k = th.dataset.js; S.jSort = !S.jSort || S.jSort.k !== k ? { k: k, dir: 'asc' } : S.jSort.dir === 'asc' ? { k: k, dir: 'desc' } : null; render(); }; });
+
+  // ---- Шинэ бичилт (нэг мөр) ----
+  if (!ro) {
+    var tpls = d.templates || [];
+    $('#nDesc').onchange = function () {
+      var t = tpls.filter(function (x) { return x.desc === this.value; }, this)[0];
+      if (t) { if (t.dt) $('#nDt').value = accLabel(t.dt); if (t.kt) $('#nKt').value = accLabel(t.kt); $('#nAmt').focus(); }
+    };
+    var addLine = function () {
+      var line = { date: $('#nDate').value, desc: $('#nDesc').value.trim(), dt: codeOf($('#nDt').value), kt: codeOf($('#nKt').value), amt: parseNum($('#nAmt').value), cp: codeOf($('#nCp').value), cf: '' };
+      var t = tpls.filter(function (x) { return x.desc === line.desc; })[0]; if (t && t.cf) line.cf = t.cf;
+      var bad = !line.date ? 'nDate' : !line.dt || !S.res.ix.acc[line.dt] ? 'nDt' : !line.kt || !S.res.ix.acc[line.kt] ? 'nKt' : !line.amt ? 'nAmt' : '';
+      if (bad) { $('#' + bad).classList.add('bad'); $('#' + bad).focus(); return toast(bad === 'nAmt' ? 'Дүн оруулна уу' : bad === 'nDate' ? 'Огноо оруулна уу' : 'Данс сонгоно уу (жагсаалтаас)', 'e'); }
+      $('#jAdd').disabled = true;
+      api('saveEntry', { doc: $('#nDoc').value.trim(), lines: [line] }).then(function (res) {
+        S.lastEntryDate = line.date; S.data.journal = S.data.journal.concat(res.rows); recompute(); render();
+        toast('Хадгаллаа: ' + res.doc, 's'); setTimeout(function () { var n = $('#nDesc'); if (n) n.focus(); }, 30);
+      }).catch(function () { var b = $('#jAdd'); if (b) b.disabled = false; });
+    };
+    $('#jAdd').onclick = addLine;
+    $$('.jform .inp').forEach(function (i) { i.addEventListener('input', function () { i.classList.remove('bad'); }); i.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addLine(); } }); });
+    $('#nAmt').addEventListener('blur', function () { var v = parseNum(this.value); this.value = v ? v.toLocaleString('en-US', { maximumFractionDigits: 2 }) : ''; });
+    $('#jImp').onclick = openImport;
+    $('#jMulti').onclick = function () { openEntry(); };
+  }
+
+  // ---- Мөрийг шууд засах ----
+  var saved = function (ok) { var s2 = $('#jSaved'); if (!s2) return; s2.innerHTML = ok ? ICO('check', 16) + ' Хадгалагдлаа' : '⏳ Хадгалж байна…'; s2.style.color = ok ? 'var(--ok)' : 'var(--muted)'; };
+  function saveGroup(grp, lines, doc) {
+    saved(false);
+    var payload = { grp: grp, lines: lines }; if (doc != null) payload.doc = doc;
+    return api('saveEntry', payload).then(function (res) {
+      var j = S.data.journal, first = -1, rest = [];
+      j.forEach(function (x) { if (x.grp === res.grp) { if (first < 0) first = rest.length; } else rest.push(x); });
+      S.data.journal = first < 0 ? rest.concat(res.rows) : rest.slice(0, first).concat(res.rows).concat(rest.slice(first));
+      var y = $('.jgrid-wrap') && $('.jgrid-wrap').scrollTop; recompute(); render(); saved(true); if (y != null && $('.jgrid-wrap')) $('.jgrid-wrap').scrollTop = y;
+    }).catch(function () { render(); });
+  }
+  function groupLines(grp) { return S.data.journal.filter(function (j) { return j.grp === grp; }).map(function (j) { return { id: j.id, date: j.date, desc: j.desc, dt: j.dt, kt: j.kt, amt: j.amt, cp: j.cp, cf: j.cf }; }); }
+  $$('#tJG input.c').forEach(function (inp) {
+    inp.addEventListener('focus', function () { inp.dataset.v0 = inp.value; });
+    inp.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return; e.preventDefault();
+      var tr = inp.closest('tr').nextElementSibling, nx = tr && tr.querySelector('[data-k="' + inp.dataset.k + '"]');
+      inp.blur(); if (nx) nx.focus();
+    });
+    inp.addEventListener('change', function () {
+      var tr = inp.closest('tr'), j = S.data.journal[+tr.dataset.i], k = inp.dataset.k; if (!j) return;
+      var lines = groupLines(j.grp), li = lines.map(function (x) { return x.id; }).indexOf(j.id); if (li < 0) return;
+      var v = inp.value;
+      if (k === 'doc') return saveGroup(j.grp, lines, v.trim());
+      if (k === 'dt' || k === 'kt') { v = codeOf(v); if (!S.res.ix.acc[v]) { toast('«' + inp.value + '» данс олдсонгүй — жагсаалтаас сонгоно уу', 'e'); inp.value = inp.dataset.v0 || ''; return; } }
+      else if (k === 'cp') { v = codeOf(v); if (v && !S.res.ix.cp[v]) { toast('Харилцагч олдсонгүй — жагсаалтаас сонгоно уу', 'e'); inp.value = inp.dataset.v0 || ''; return; } }
+      else if (k === 'cf') v = codeOf(v);
+      else if (k === 'amt') { v = parseNum(v); if (!v) { toast('Дүн 0 байж болохгүй', 'e'); inp.value = inp.dataset.v0 || ''; return; } }
+      else if (k === 'date' && !v) { inp.value = inp.dataset.v0 || ''; return; }
+      if (k === 'date') lines.forEach(function (l) { l.date = v; }); else lines[li][k] = typeof v === 'string' ? v.trim() : v;
+      saveGroup(j.grp, lines);
+    });
+  });
+  $$('#tJG [data-del]').forEach(function (b) {
+    b.onclick = function () {
+      var j = S.data.journal[+b.dataset.del]; if (!j) return;
+      var lines = groupLines(j.grp);
+      confirmDlg(lines.length > 1 ? '«' + j.doc + '» баримтын энэ мөрийг устгах уу?\n' + j.desc + ' · ' + fmt(j.amt) : '«' + j.doc + '» баримтыг устгах уу?\n' + j.desc + ' · ' + fmt(j.amt), { danger: true, ok: 'Устгах' }).then(function (y) {
+        if (!y) return;
+        if (lines.length > 1) return saveGroup(j.grp, lines.filter(function (l) { return l.id !== j.id; }));
+        api('deleteEntry', { grp: j.grp }).then(function () { S.data.journal = S.data.journal.filter(function (x) { return x.grp !== j.grp; }); recompute(); render(); toast('Устгалаа', 's'); });
+      });
+    };
+  });
+  $$('#tJG [data-open]').forEach(function (b) { b.onclick = function () { openEntry(b.dataset.open); }; });
   if (P.open) { var g = P.open; setTimeout(function () { openEntry(g); }, 50); }
 };
 document.addEventListener('keydown', function (e) {
@@ -351,67 +445,3 @@ VIEWS.reports = function (el) {
 
 // ============================================================
 //  ТАТВАР
-// ============================================================
-VIEWS.tax = function (el) {
-  var tab = S.params.tab || 'cit', r = S.res, c = r.cit;
-  var h = page('Татварын тайлан', 'ААНОАТ (ТТ-02), НӨАТ, ХХОАТ, НДШ-ийн сарын нэгтгэл, тайлангийн хугацааны сануулга', tab === 'm' ? exportTools('Татварын_сарын_нэгтгэл', '#tTax') : '');
-  h += tabs([['cit', 'ААНОАТ (ТТ-02)'], ['m', 'НӨАТ · ХХОАТ · НДШ (сараар)'], ['dl', 'Тайлангийн хугацаа']], tab, 'tax');
-  if (tab === 'cit') {
-    var row = function (l, v, cls, src) { return '<tr class="' + (cls || '') + '"><td>' + l + '</td>' + numCell(v) + '<td class="small muted">' + (src || '') + '</td></tr>'; };
-    var inp = function (k, l, hint) { return '<tr><td>' + l + '</td><td><input class="inp num" data-tax="' + k + '" value="' + fmtN(c[k === 'otherNonDed' ? 'other' : k === 'lossCarry' ? 'loss' : k]) + '"></td><td class="small muted">Гараар · ' + hint + '</td></tr>'; };
-    h += '<div class="grid g2"><div class="card"><div class="hd"><h3>ААНОАТ-ын тооцоо (2 алхам)</h3></div><div class="bd"><table class="t edit"><tbody>' +
-      row('① Татвар төлөхийн өмнөх ашиг (ОДТ мөр 18)', c.pbt, '', 'Тайлан') +
-      row('(+) Хасагдахгүй зардал (' + (c.nonDedList.map(function (x) { return x.code; }).join(', ') || 'хандив, торгууль') + ')', c.nonDed, '', 'Журнал — «Хасагдахгүй» тэмдэгтэй данс') +
-      inp('otherNonDed', '(+) Бусад хасагдахгүй зардал', 'норм хэтэрсэн, баримтгүй') + inp('exempt', '(−) Татвараас чөлөөлөгдөх орлого', 'хуулийн 22-р зүйл') + inp('special', '(−) Тусгай хувиар татвар ногдсон орлого', 'ногдол ашиг, хүү, эрхийн шимтгэл') + inp('lossCarry', '(−) Өмнөх оны татварын алдагдал', 'хуулийн хязгаарт') +
-      row('② ТАТВАР НОГДОХ ОРЛОГО', c.taxable, 'tot', 'Автомат') +
-      '<tr><td>Татварын хувь</td><td><select class="inp" id="citOpt">' + ['1%', '10%', 'Шатлал'].map(function (o) { return '<option' + (o === c.option ? ' selected' : '') + '>' + o + '</option>'; }).join('') + '</select></td><td class="small">' + (c.option === c.suggested ? '<span style="color:var(--ok)">✅ Зааврын хувьтай таарч байна</span>' : 'ℹ Санал болгох: <b>' + c.suggested + '</b> (борлуулалт ' + fmt(c.revenue) + ')') + '</td></tr>' +
-      row('ТӨЛӨХ ААНОАТ', c.due, 'gtot', 'Шатлал: 6 тэрбум хүртэл 10%, 6–10 тэрбум 15%, 10 тэрбумаас дээш 25%') +
-      row('Бодит татварын хувь', '', '', pct(c.effRate)) +
-      '</tbody></table><div class="row mt"><span class="grow"></span><button class="btn pri" id="citSave">💾 Хадгалах</button></div><p class="hint">Хувь хэмжээ, хөнгөлөлтийн нөхцөлийг ААНОАТ-ын тухай хуулийн хүчин төгөлдөр заалтаар шалгаж сонгоно уу.</p></div></div>' +
-      '<div class="card"><div class="hd"><h3>Журнал, төлбөр</h3></div><div class="bd"><table class="t"><tbody>' +
-      row('Журналд бүртгэсэн ААНОАТ зардал (95010 · ОДТ 19)', c.booked) + row('Зөрүү: нэмж бүртгэх (+) / буцаах (−)', c.diff, Math.round(c.diff) ? 'err' : '') + row('Төлсөн ААНОАТ (31033 Дт)', c.paid) + row('Төлөх үлдэгдэл (31033 Кт)', c.payable) +
-      '</tbody></table><div class="mt">' + (c.entry ? '<div class="chip warn mb">⚠ Журналд ' + fmt(Math.abs(c.diff)) + ' ₮ ' + (c.diff > 0 ? 'дутуу' : 'илүү') + ' бүртгэгдсэн</div><p class="small">Санал болгох бичилт: <b>Дт ' + accLabel(c.entry.dt) + ' / Кт ' + accLabel(c.entry.kt) + ' — ' + fmt(c.entry.amt) + '</b></p><button class="btn pri" id="citPost">✍ Журналд нэг товчоор бичих</button>' : '<span class="chip ok">✅ Журнал тооцоотой таарч байна</span>') + '</div></div></div></div>';
-  } else if (tab === 'm') {
-    var m = r.tax, q = function (k, a, b) { return m.slice(a, b).reduce(function (s, x) { return s + x[k]; }, 0); };
-    var cols = [['vatRev', 'НӨАТ-тай борлуулалт'], ['vatSales', 'Борлуулалтын НӨАТ'], ['vatPurch', 'Худалдан авалтын НӨАТ'], ['vatPay', 'Төлөх НӨАТ'], ['vatPaid', 'Төлсөн НӨАТ'], ['pit', 'ХХОАТ суутгал'], ['pitPaid', 'Төлсөн ХХОАТ'], ['ssi', 'НДШ (нийт)'], ['ssiPaid', 'Төлсөн НДШ']];
-    h += '<div class="tbl-wrap"><table class="t" id="tTax"><thead><tr><th>Сар</th>' + cols.map(function (c2) { return '<th class="num">' + c2[1] + '</th>'; }).join('') + '</tr></thead><tbody>';
-    for (var qi = 0; qi < 4; qi++) {
-      for (var mi = qi * 3; mi < qi * 3 + 3; mi++) h += '<tr><td>' + monthName(mi + 1) + '</td>' + cols.map(function (c2) { return numCell(m[mi][c2[0]]); }).join('') + '</tr>';
-      h += '<tr class="tot"><td>' + (qi + 1) + '-р улирал</td>' + cols.map(function (c2) { return numCell(q(c2[0], qi * 3, qi * 3 + 3)); }).join('') + '</tr>';
-    }
-    h += '</tbody><tfoot><tr><td>Жил</td>' + cols.map(function (c2) { return numCell(q(c2[0], 0, 12)); }).join('') + '</tr></tfoot></table></div><p class="hint mt">Тооцоо: НӨАТ — 31031 Кт (хаалтын бичилтээс бусад) / 12040 Дт; ХХОАТ — 31032 Кт; НДШ — 31040 Кт (даатгуулагч + ажил олгогч). «Sheet рүү» дарж бүхэл тоогоор e-tax-д хуулна.</p>';
-  } else {
-    var dl = S.data.info.deadlines || {};
-    h += '<div class="grid g2"><div class="card"><div class="hd"><h3>Ойрын хугацаа</h3></div><div class="bd">' + r.deadlines.map(function (x) { return '<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line2)"><span class="chip gray">' + x.kind + '</span><span class="grow">' + esc(x.name) + '<div class="small muted">' + esc(x.period) + '</div></span><b>' + x.date + '</b><span class="chip ' + (x.days < 0 ? 'err' : x.days <= 3 ? 'warn' : x.days <= 10 ? 'info' : 'gray') + '">' + (x.days < 0 ? Math.abs(x.days) + ' хоног хэтэрсэн' : x.days === 0 ? 'Өнөөдөр' : x.days + ' хоног үлдсэн') + '</span></div>'; }).join('') + '</div></div>' +
-      '<div class="card"><div class="hd"><h3>Хугацааны тохиргоо</h3></div><div class="bd grid g2">' +
-      [['vat', 'НӨАТ — сарын хэдний дотор', dl.vat || 10], ['pit', 'ХХОАТ — сарын хэдний дотор', dl.pit || 10], ['ssi', 'НДШ — сарын хэдний дотор', dl.ssi || 10], ['citQ', 'ААНОАТ улирал — дараа сарын хэдний дотор', dl.citQ || 20]].map(function (x) { return '<label class="f">' + x[1] + '<input class="inp" type="number" min="1" max="31" data-dl="' + x[0] + '" value="' + x[2] + '"></label>'; }).join('') +
-      '<label class="f">Жилийн тайлан (сар-өдөр)<input class="inp" data-dl="annual" value="' + esc(dl.annual || '02-10') + '"></label><label class="f">Хагас жилийн тайлан (сар-өдөр)<input class="inp" data-dl="half" value="' + esc(dl.half || '07-20') + '"></label>' +
-      '<div style="grid-column:1/-1" class="hint">Хугацааг хууль тогтоомжийн өөрчлөлтөөр шалгаж тохируулна уу.</div><div style="grid-column:1/-1"><button class="btn pri" id="dlSave">💾 Хадгалах</button></div></div></div></div>';
-  }
-  el.innerHTML = h;
-  if (tab === 'cit') {
-    numInputs(el, null, true);
-    var saveTax = function (extra) {
-      var t = JSON.parse(JSON.stringify(S.data.tax || {})); t.option = $('#citOpt').value;
-      $$('[data-tax]').forEach(function (x) { t[x.dataset.tax] = parseNum(x.value); });
-      return api('saveTax', { tax: t }).then(function (r) { S.data.tax = r.tax; recompute(); render(); if (!extra) toast('Хадгаллаа', 's'); });
-    };
-    $('#citSave').onclick = function () { saveTax(); };
-    $('#citOpt').onchange = function () { saveTax(); };
-    if ($('#citPost')) $('#citPost').onclick = function () {
-      var e = c.entry, date = S.data.info.end;
-      confirmDlg('Дт ' + accLabel(e.dt) + '\nКт ' + accLabel(e.kt) + '\nДүн: ' + fmt(e.amt) + '\nОгноо: ' + date + '\n\nЖурналд бичих үү?').then(function (y) {
-        if (!y) return;
-        api('saveEntry', { lines: [{ date: date, desc: 'ААНОАТ-ын зардал (тооцоогоор)', dt: e.dt, kt: e.kt, amt: e.amt, cp: '', cf: '' }] }).then(function (r) { S.data.journal = S.data.journal.concat(r.rows); recompute(); render(); toast('Бичлээ: ' + r.doc, 's'); });
-      });
-    };
-  }
-  if (tab === 'dl') $('#dlSave').onclick = function () {
-    var info = JSON.parse(JSON.stringify(S.data.info)); info.deadlines = info.deadlines || {};
-    $$('[data-dl]').forEach(function (x) { info.deadlines[x.dataset.dl] = x.type === 'number' ? +x.value : x.value; });
-    api('saveInfo', { info: info }).then(function (r) { S.data.info = r.info; recompute(); render(); toast('Хадгаллаа', 's'); });
-  };
-};
-
-// ============================================================
-//  ХАРИЛЦАГЧ
