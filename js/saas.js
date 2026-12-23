@@ -76,7 +76,7 @@
     '#saas .sa-top{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.88);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}' +
     '#saas .sa-wrap{max-width:1180px;margin:0 auto;padding:0 20px}' +
     '#saas .sa-bar{display:flex;align-items:center;gap:10px;height:62px}' +
-    '#saas .sa-logo{display:flex;align-items:center;gap:10px;cursor:pointer}#saas .sa-logo i{width:36px;height:36px;border-radius:11px;background:var(--brand);color:#fff;display:grid;place-items:center;font-style:normal;font-weight:700}' +
+    '#saas .sa-logo{display:flex;align-items:center;gap:10px;cursor:pointer}#saas .sa-logo i{width:36px;height:36px;border-radius:11px;background:var(--accent);color:#fff;display:grid;place-items:center;font-style:normal;font-weight:700}' +
     '#saas .sa-logo b{display:block;font-size:15px}#saas .sa-logo span{font-size:11.5px;color:var(--muted)}' +
     '#saas .grow{flex:1}#saas .btn{white-space:nowrap}' +
     '#saas .sa-hero{text-align:center;padding:64px 0 34px}#saas .sa-hero h1{font-size:44px;line-height:1.15;margin:14px 0 14px;letter-spacing:-.02em}#saas .sa-hero h1 em{font-style:normal;color:var(--accent)}' +
@@ -111,6 +111,10 @@
     '#saas .sa-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:22px 0 14px}#saas .sa-h h2{margin:0;font-size:20px}' +
     '#saas .sa-search{position:relative;flex:1;min-width:220px;max-width:420px}#saas .sa-search .inp{width:100%;padding-left:32px}#saas .sa-search:before{content:"🔍";position:absolute;left:10px;top:7px;font-size:13px;opacity:.6}' +
     '#saas .sa-empty{text-align:center;padding:40px 20px;color:var(--muted);border:2px dashed var(--line);border-radius:16px}' +
+    '#saas .sa-radio{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px;cursor:pointer}#saas .sa-radio.on{border-color:var(--accent);background:#f5f7ff;box-shadow:0 0 0 1px var(--accent)}#saas .sa-radio input{accent-color:var(--accent)}' +
+    '#saas .sa-dark{background:#0f172a;color:#fff;border-radius:14px;padding:16px 18px;margin-top:16px;line-height:1.9;font-size:14px}' +
+    '#saas .sa-file{display:flex;align-items:center;gap:8px;border:1px dashed #cbd5e1;border-radius:10px;padding:10px 14px;margin-top:4px;font-weight:400;color:var(--ink2);position:relative;cursor:pointer}#saas .sa-file input{position:absolute;inset:0;opacity:0;cursor:pointer}' +
+    '#saas .btn.pri{background:var(--accent);border-color:var(--accent)}#saas .sa-plan .btn:not(.pri){background:#0f172a;color:#fff;border-color:#0f172a}' +
     '@media(max-width:700px){#saas .sa-hero h1{font-size:30px}#saas .sa-hide-m{display:none}#saas .g2{grid-template-columns:1fr}}';
 
   function root() {

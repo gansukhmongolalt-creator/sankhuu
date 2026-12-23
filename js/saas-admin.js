@@ -47,51 +47,50 @@
     return Promise.all([SA.reloadSub(), db().collection('payments').where('uid', '==', u.uid).get()]).then(function (r) {
       var pays = r[1].docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }).sort(function (a, b) { return tsMs(b.createdAt) - tsMs(a.createdAt); });
       var pending = pays.filter(function (p) { return p.status === 'PENDING'; });
+      var sel = (SA.sub && SA.plan(SA.sub.plan) && SA.sub.plan) || ((SA.config.plans || []).filter(function (p) { return p.popular; })[0] || SA.config.plans[0] || {}).code;
       var render = function () {
-        var st = SA.subState(SA.sub), bank = SA.config.bank || {};
-        SA.page(SA.topBar(SA.headerRight('billing')) + '<div class="sa-wrap" style="padding:26px 20px 60px">' + SA.subBanner(st, pending.length) +
-          '<div class="sa-h"><h2>💳 Багц сонгох, эрх сунгах</h2><span class="grow"></span><div class="sa-toggle"><button data-cy="MONTHLY" class="' + (cycle === 'MONTHLY' ? 'on' : '') + '">Сараар</button><button data-cy="ANNUAL" class="' + (cycle === 'ANNUAL' ? 'on' : '') + '">Жилээр −' + (+SA.config.annualDiscountMonths || 0) + ' сар</button></div></div>' +
-          '<p class="small muted" style="margin-top:-6px">Одоогийн багц: <b>' + esc(SA.planName(SA.sub)) + '</b>' + (st.unlimited ? '' : ' · дуусах: <b>' + dstr(st.exp) + '</b>') + '. Сунгавал үлдсэн хугацаан дээр нэмэгдэнэ.</p>' +
-          '<div class="sa-g4">' + SA.plansHtml(cycle, SA.sub, 'buy') + '</div>' +
-          '<div class="sa-h"><h2>🧾 Миний төлбөрүүд</h2></div>' +
-          (pays.length ? '<div class="sa-tw"><table class="sa-t"><thead><tr><th>Огноо</th><th>Багц</th><th>Хугацаа</th><th class="n">Дүн</th><th>Гүйлгээ</th><th>Төлөв</th></tr></thead><tbody>' + pays.map(function (p) {
-            return '<tr><td>' + dtstr(tsMs(p.createdAt)) + '</td><td>' + esc(p.planName || p.plan) + '</td><td>' + (CYCLE[p.cycle] || '') + '</td><td class="n">' + mnt(p.amount) + '</td><td>' + esc(p.txRef) + '</td><td>' + (STATUS[p.status] || esc(p.status)) + (p.status === 'REJECTED' && p.reason ? '<div class="small" style="color:var(--err)">' + esc(p.reason) + '</div>' : '') + (p.status === 'APPROVED' && p.newExpiry ? '<div class="small muted">→ ' + dstr(tsMs(p.newExpiry)) + ' хүртэл</div>' : '') + '</td></tr>';
-          }).join('') + '</tbody></table></div>' : '<div class="sa-empty">Төлбөр хараахан хийгээгүй байна.</div>') +
-          '<div class="sa-bank" style="text-align:left"><b>🏦 Төлбөр төлөх данс:</b> ' + (bank.account_number ? esc(bank.bank_name) + ' · <span class="mono">' + esc(bank.account_number) + '</span>' + (bank.account_holder ? ' · ' + esc(bank.account_holder) : '') : '<span class="muted">Админ дансны мэдээллээ удахгүй оруулна</span>') + '<div class="small muted" style="margin-top:4px">' + esc(bank.note || '') + '</div></div>' +
-          '</div>');
+        var st = SA.subState(SA.sub), bank = SA.config.bank || {}, plan = SA.plan(sel) || SA.config.plans[0], pr = SA.priceFor(plan, cycle, SA.sub);
+        var disc = +SA.config.annualDiscountMonths || 0;
+        SA.page(SA.topBar(SA.headerRight('billing')) + '<div class="sa-wrap" style="padding:26px 20px 60px;max-width:1060px">' +
+          '<a href="javascript:void 0" data-nav="" class="small" style="color:var(--ink2)">← Самбар руу буцах</a><h2 style="font-size:24px;margin:8px 0 20px">Тариф сонгох & Төлбөр төлөх</h2>' + SA.subBanner(st, pending.length) +
+          '<div class="sa-g3" style="grid-template-columns:repeat(auto-fit,minmax(360px,1fr));align-items:start">' +
+          '<div class="sa-card"><b style="font-size:16px">1. Багц ба хугацаа сонгох</b><div style="margin:14px 0"><div class="sa-toggle"><button data-cy="MONTHLY" class="' + (cycle === 'MONTHLY' ? 'on' : '') + '">Сарын төлбөр</button><button data-cy="ANNUAL" class="' + (cycle === 'ANNUAL' ? 'on' : '') + '">Жилийн төлбөр (' + disc + ' сар үнэгүй)</button></div></div>' +
+          (SA.config.plans || []).filter(function (p) { return p.active !== false; }).map(function (p) {
+            var pp = SA.priceFor(p, cycle, SA.sub), on = p.code === sel, cur = SA.sub && SA.sub.plan === p.code;
+            return '<label class="sa-radio' + (on ? ' on' : '') + '"><input type="radio" name="pl" value="' + esc(p.code) + '"' + (on ? ' checked' : '') + '><span class="grow"><b>' + esc(p.name) + '</b>' + (cur ? ' <span class="sa-badge acc">Таны багц</span>' : '') + '<br><span class="small muted">' + p.maxOrgs + ' байгууллага' + (cur && SA.sub.lockedPrice && +SA.sub.lockedPrice !== +p.monthly ? ' · 🔒 хадгалсан үнэ' : '') + '</span></span><b style="font-size:16px">' + mnt(pp.amount) + '</b></label>';
+          }).join('') +
+          '<div class="sa-dark"><div class="small" style="opacity:.7;margin-bottom:6px">Шилжүүлэх дансны мэдээлэл:</div>Банк: <b>' + esc(bank.bank_name || '—') + '</b><br>Данс: <b style="color:#34d399" class="mono">' + esc(bank.account_number || '— (админ оруулна)') + '</b>' + (bank.account_number ? ' <a href="javascript:void 0" id="cpAcc" style="color:#a5b4fc">📋</a>' : '') + '<br>Хүлээн авагч: <b>' + esc(bank.account_holder || '—') + '</b><br>Гүйлгээний утга: <b class="mono">' + esc(myEmail()) + '</b> <a href="javascript:void 0" id="cpRef" style="color:#a5b4fc">📋</a><br>Төлөх дүн: <b style="color:#fbbf24">' + mnt(pr.amount) + '</b>' + (cycle === 'ANNUAL' ? ' <span class="small" style="opacity:.7">(' + pr.months + ' сар)</span>' : '') + '</div></div>' +
+          '<div class="sa-card"><b style="font-size:16px">2. Төлбөрийн баримт илгээх</b><div id="pErr" style="margin-top:12px"></div>' +
+          '<label class="f">Шилжүүлгийн гүйлгээний утга / Дугаар *<input class="inp" id="pTx" placeholder="Жишээ: ' + esc(myEmail()) + ' ' + esc((SA.profile && SA.profile.phone) || '') + '"></label>' +
+          '<label class="f">Шилжүүлсэн огноо *<input class="inp" id="pDt" type="date" value="' + dstr(Date.now()) + '"></label>' +
+          '<label class="f">Нэмэлт тайлбар<input class="inp" id="pNote"></label>' +
+          '<label class="f">Баримтын зураг хавсаргах (заавал биш)<span class="sa-file">⬆ <span id="pImgN">Зураг сонгох…</span><input id="pImg" type="file" accept="image/*"></span></label>' +
+          '<button class="btn pri" id="pOk" style="width:100%;justify-content:center;padding:12px;font-size:15px"' + (pending.length ? ' disabled' : '') + '>' + (pending.length ? '⏳ Өмнөх төлбөр шалгагдаж байна' : 'Баталгаажуулахаар илгээх (' + mnt(pr.amount) + ')') + '</button>' +
+          '<p class="small muted" style="margin-top:10px">Админ банкны хуулгаас шалгаж баталгаажуулмагц эрх ' + (st.unlimited ? '' : 'одоогийн дуусах хугацаан дээр ') + 'автоматаар нэмэгдэнэ.</p></div></div>' +
+          '<div class="sa-card" style="margin-top:20px"><b style="font-size:16px">Миний төлбөрийн түүх</b>' +
+          (pays.length ? '<table class="sa-t" style="margin-top:10px"><thead><tr><th>Огноо</th><th>Багц</th><th class="n">Дүн</th><th>Утга</th><th>Төлөв</th></tr></thead><tbody>' + pays.map(function (p) {
+            return '<tr><td>' + (p.transferDate || dstr(tsMs(p.createdAt))) + '</td><td>' + esc(p.planName || p.plan) + ' (' + (CYCLE[p.cycle] || '') + ')</td><td class="n"><b>' + mnt(p.amount) + '</b></td><td>' + esc(p.txRef) + '</td><td>' + (STATUS[p.status] || esc(p.status)) + (p.status === 'REJECTED' && p.reason ? '<div class="small" style="color:var(--err)">' + esc(p.reason) + '</div>' : '') + (p.status === 'APPROVED' && p.newExpiry ? '<div class="small muted">→ ' + dstr(tsMs(p.newExpiry)) + ' хүртэл</div>' : '') + '</td></tr>';
+          }).join('') + '</tbody></table>' : '<p class="small muted">Төлбөр хараахан хийгээгүй байна.</p>') + '</div></div>');
         SA.wireHeader();
         $$('[data-cy]').forEach(function (b) { b.onclick = function () { cycle = b.dataset.cy; render(); }; });
-        $$('[data-plan]').forEach(function (b) { b.onclick = function () { payModal(SA.plan(b.dataset.plan), cycle); }; });
-      };
-      var payModal = function (plan, cy) {
-        var pr = SA.priceFor(plan, cy, SA.sub), bank = SA.config.bank || {}, ref = (myEmail() || '').split('@')[0];
-        var m = SA.modal('Төлбөр — ' + esc(plan.name), '<div id="pErr"></div>' +
-          '<div class="sa-card" style="padding:14px;margin-bottom:12px;background:#f8fafc"><div class="row"><span>' + esc(plan.name) + ' · ' + (cy === 'ANNUAL' ? '12 сар' : '1 сар') + ' · ' + plan.maxOrgs + ' байгууллага</span><span class="grow"></span><b style="font-size:20px">' + mnt(pr.amount) + '</b></div>' +
-          '<div class="small" style="margin-top:10px;line-height:1.9">🏦 <b>' + esc(bank.bank_name || '') + '</b> · <span class="mono">' + esc(bank.account_number || '—') + '</span> ' + (bank.account_number ? '<a href="javascript:void 0" id="cpAcc">📋</a>' : '') + (bank.account_holder ? '<br>👤 Хүлээн авагч: ' + esc(bank.account_holder) : '') +
-          '<br>📝 Гүйлгээний утга: <span class="mono">' + esc(myEmail()) + '</span> <a href="javascript:void 0" id="cpRef">📋</a></div></div>' +
-          '<p class="small muted">1) Дээрх данс руу шилжүүлнэ 2) Доорх мэдээллийг бөглөж илгээнэ 3) Админ шалгаж баталгаажуулмагц эрх автоматаар сунгагдана.</p>' +
-          '<div class="g2"><label class="f">Гүйлгээний дугаар / утга *<input class="inp" id="pTx" placeholder="Жишээ: ' + esc(ref) + ' эсвэл гүйлгээний №"></label><label class="f">Шилжүүлсэн огноо *<input class="inp" id="pDt" type="date" value="' + dstr(Date.now()) + '"></label></div>' +
-          '<label class="f">Тайлбар<input class="inp" id="pNote" placeholder="Заавал биш"></label>' +
-          '<label class="f">Баримтын зураг (заавал биш)<input class="inp" id="pImg" type="file" accept="image/*"></label>' +
-          '<div class="row" style="justify-content:flex-end;gap:8px"><button class="btn" id="pNo">Болих</button><button class="btn pri" id="pOk">Төлбөр илгээх</button></div>', { width: 520 });
-        var box = m.el.querySelector('#pErr');
-        m.el.querySelector('#pNo').onclick = m.close;
-        var ca = m.el.querySelector('#cpAcc'); if (ca) ca.onclick = function () { SA.copy(bank.account_number, 'Дансны дугаар хуулагдлаа'); };
-        m.el.querySelector('#cpRef').onclick = function () { SA.copy(myEmail(), 'Гүйлгээний утга хуулагдлаа'); };
-        m.el.querySelector('#pOk').onclick = function () {
-          var b = this, tx = m.el.querySelector('#pTx').value.trim(), dt = m.el.querySelector('#pDt').value;
-          if (tx.length < 2) { box.innerHTML = '<div class="sa-msg e">Гүйлгээний дугаар эсвэл утгаа оруулна уу</div>'; return; }
+        $$('input[name=pl]').forEach(function (r) { r.onchange = function () { sel = r.value; render(); }; });
+        var ca = $('#cpAcc'); if (ca) ca.onclick = function () { SA.copy(bank.account_number, 'Дансны дугаар хуулагдлаа'); };
+        $('#cpRef').onclick = function () { SA.copy(myEmail(), 'Гүйлгээний утга хуулагдлаа'); };
+        $('#pImg').onchange = function () { $('#pImgN').textContent = this.files[0] ? this.files[0].name : 'Зураг сонгох…'; };
+        var box = $('#pErr');
+        $('#pOk').onclick = function () {
+          var b = this, tx = $('#pTx').value.trim(), dt = $('#pDt').value;
+          if (tx.length < 2) { box.innerHTML = '<div class="sa-msg e">Гүйлгээний утга эсвэл дугаараа оруулна уу</div>'; return; }
           if (!dt) { box.innerHTML = '<div class="sa-msg e">Огноо оруулна уу</div>'; return; }
-          if (pending.length) { box.innerHTML = '<div class="sa-msg e">Таны өмнөх төлбөр шалгагдаж байна. Баталгаажсаны дараа дахин илгээнэ үү.</div>'; return; }
           b.disabled = true; b.textContent = 'Илгээж байна…';
-          shrink(m.el.querySelector('#pImg').files[0]).then(function (img) {
+          shrink($('#pImg').files[0]).then(function (img) {
             var id = u.uid + '_' + Date.now();
             var pay = { uid: u.uid, email: myEmail(), name: (SA.profile && SA.profile.name) || u.displayName || '', phone: (SA.profile && SA.profile.phone) || '',
-              plan: plan.code, planName: plan.name, maxOrgs: +plan.maxOrgs, cycle: cy, months: pr.months, monthly: pr.monthly, amount: pr.amount,
-              txRef: tx, transferDate: dt, note: m.el.querySelector('#pNote').value.trim(), receipt: img || '', status: 'PENDING', createdAt: FV().serverTimestamp() };
+              plan: plan.code, planName: plan.name, maxOrgs: +plan.maxOrgs, cycle: cycle, months: pr.months, monthly: pr.monthly, amount: pr.amount,
+              txRef: tx, transferDate: dt, note: $('#pNote').value.trim(), receipt: img || '', status: 'PENDING', createdAt: FV().serverTimestamp() };
             return db().collection('payments').doc(id).set(pay).then(function () { pay.id = id; pays.unshift(pay); pending.push(pay); });
-          }).then(function () { m.close(); SA.toast('✅ Төлбөр илгээгдлээ — админ баталгаажуулмагц эрх сунгагдана', 's'); render(); },
-            function (e) { b.disabled = false; b.textContent = 'Төлбөр илгээх'; box.innerHTML = '<div class="sa-msg e">' + esc(SA.err(e)) + '</div>'; });
+          }).then(function () { SA.toast('✅ Төлбөр илгээгдлээ — админ баталгаажуулмагц эрх сунгагдана', 's'); render(); },
+            function (e) { b.disabled = false; b.textContent = 'Баталгаажуулахаар илгээх'; box.innerHTML = '<div class="sa-msg e">' + esc(SA.err(e)) + '</div>'; });
         };
       };
       render();

@@ -125,10 +125,38 @@ document.addEventListener('click', function (e) {
 });
 
 // ---------------- Router ----------------
+// ---------- Зураасан дүрс (lucide хэв маяг) ----------
+var ICONS = {
+  dash: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
+  info: '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4M10 10h4M10 14h4M10 18h4"/>',
+  opening: '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10M12 3v18M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+  journal: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8M16 13H8M16 17H8"/>',
+  bank: '<path d="M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7"/><path d="M12 2 20 7H4z"/>',
+  gl: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  tb: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>',
+  reports: '<path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/>',
+  tax: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11"/>',
+  ebal: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M12 18v-6M9 15l3-3 3 3"/>',
+  cps: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  acc: '<path d="M21 12h-8M21 6H8M21 18h-8"/><path d="M3 6v4c0 1.1.9 2 2 2h3M3 10v6c0 1.1.9 2 2 2h3"/>',
+  settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  close: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  help: '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/>',
+  back: '<path d="m12 19-7-7 7-7M19 12H5"/>', bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  calc: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M16 14v4M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>', save: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7M7 3v4a1 1 0 0 0 1 1h7"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>', download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+  trash: '<path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>', filter: '<path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/>',
+  check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>', alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+  printer: '<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+  layers: '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>', arrowR: '<path d="M5 12h14M12 5l7 7-7 7"/>'
+};
+function ICO(n, sz) { return '<svg class="ic" width="' + (sz || 18) + '" height="' + (sz || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[n] || '') + '</svg>'; }
+window.ICO = ICO;
 var NAV = [
-  ['dash', '📊', 'Самбар'], ['info', '🏢', 'Ерөнхий мэдээлэл'], ['opening', '🧾', 'Эхний үлдэгдэл'], ['journal', '✍️', 'Журнал бичилт'], ['bank', '🏦', 'Банк, касс импорт'],
-  ['gl', '📒', 'Ерөнхий дэвтэр'], ['tb', '⚖️', 'Гүйлгээ баланс'], ['reports', '📑', 'Санхүүгийн тайлан'], ['tax', '🏛', 'Татварын тайлан'],
-  ['cps', '👥', 'Харилцагч'], '-', ['settings', '⚙️', 'Тохиргоо'], ['close', '🔒', 'Он хаах'], ['help', '❓', 'Гарын авлага']
+  ['dash', 'dash', 'Самбар'], ['info', 'info', 'Ерөнхий мэдээлэл'], ['opening', 'opening', 'Эхний үлдэгдэл'], ['journal', 'journal', 'Журнал бичилт'], ['bank', 'bank', 'Банк, касс импорт'],
+  ['gl', 'gl', 'Ерөнхий дэвтэр'], ['tb', 'tb', 'Гүйлгээний баланс'], ['reports', 'reports', 'Санхүүгийн тайлан'], ['tax', 'tax', 'Татварын тайлан'], ['ebal', 'ebal', 'eBalance & eTax'],
+  ['cps', 'cps', 'Харилцагчийн лавлах'], ['settings?tab=acc', 'acc', 'Дансны төлөвлөгөө'], '-', ['settings', 'settings', 'Тохиргоо'], ['close', 'close', 'Он хаах'], ['help', 'help', 'Гарын авлага']
 ];
 function go(hash) { S.hash = hash; route(); }
 function route() {
@@ -145,22 +173,27 @@ function renderShell() {
   $('#nav').innerHTML = NAV.map(function (n) {
     if (n === '-') return '<div class="sep"></div>';
     var cnt = n[0] === 'journal' && errCount ? '<span class="cnt">' + errCount + '</span>' : n[0] === 'dash' && r.summary.errors ? '<span class="cnt">' + r.summary.errors + '</span>' : '';
-    return '<a data-go="' + n[0] + '" href="javascript:void 0" class="' + (S.route === n[0] ? 'on' : '') + '"><span class="ico">' + n[1] + '</span>' + n[2] + cnt + '</a>';
+    var on = n[0] === 'settings?tab=acc' ? (S.route === 'settings' && (S.params.tab || '') === 'acc') : n[0] === 'settings' ? (S.route === 'settings' && (S.params.tab || '') !== 'acc') : S.route === n[0];
+    return '<a data-go="' + n[0] + '" href="javascript:void 0" class="' + (on ? 'on' : '') + '"><span class="ico">' + ICO(n[1]) + '</span>' + n[2] + cnt + '</a>';
   }).join('');
   $('#orgName').textContent = d.info.name || 'Байгууллагын нэр оруулаагүй';
   $('#orgSub').textContent = (d.info.start && d.info.end ? 'Тайлант үе: ' + d.info.start + ' — ' + d.info.end : 'Тайлант үе тохируулаагүй') + (d.info.lockDate ? '  ·  🔒 ' + d.info.lockDate + ' хүртэл хаасан' : '');
-  var chips = '';
-  var dl = r.deadlines.filter(function (x) { return x.days <= 10; })[0];
-  if (dl) chips += '<span class="chip ' + (dl.days < 0 ? 'err' : dl.days <= 3 ? 'warn' : 'info') + ' link" data-go="tax?tab=dl" title="' + esc(dl.name + ' — ' + dl.period) + '">⏰ ' + esc(dl.name.split(' (')[0]) + ': ' + (dl.days < 0 ? Math.abs(dl.days) + ' хоног хэтэрсэн' : dl.days === 0 ? 'өнөөдөр' : dl.days + ' хоног') + '</span>';
-  chips += r.summary.errors ? '<span class="chip err link" data-go="dash">❌ ' + r.summary.errors + ' алдаа</span>' : '<span class="chip ok link" data-go="dash">✅ Тайлан тэнцэж байна</span>';
+  var chips = '', topL = '';
+  // Ойрын тайлангийн хугацаа — шар сануулга
+  var dl = r.deadlines.filter(function (x) { return x.days >= -5; })[0];
+  if (dl) topL += '<span class="dlpill ' + (dl.days < 0 ? 'err' : dl.days <= 3 ? 'warn' : '') + '" data-go="tax?tab=dl" title="' + esc(dl.name + ' — ' + dl.period + ' · ' + dl.date) + '">' + ICO('bell', 15) + '<span>' + esc(dl.name.split(' (')[0]) + ': ' + (dl.days < 0 ? Math.abs(dl.days) + ' хоног хэтэрсэн' : dl.days === 0 ? 'өнөөдөр' : dl.days + ' хоногийн дараа') + ' · ' + esc(dl.date) + '</span></span>';
+  if (r.summary.errors) chips += '<span class="chip err link" data-go="dash">❌ ' + r.summary.errors + ' алдаа</span>';
   if (ENV === 'firebase' && window.FB && window.FB.orgData) {
-    chips += '<span class="chip ok link" data-go="settings?tab=data" title="Firebase Firestore · ' + ((window.FB.orgData.memberUids || []).length) + ' гишүүн">☁ ' + esc(window.FB.orgData.name || '') + '</span>';
+    var od = window.FB.orgData, orgs = window.FB.myOrgs || [{ id: window.FB.org.id, name: od.name, regNo: od.regNo }];
+    if (!orgs.some(function (o) { return o.id === window.FB.org.id; })) orgs = [{ id: window.FB.org.id, name: od.name, regNo: od.regNo }].concat(orgs);
+    topL = '<a class="btn" href="./" title="Бүх байгууллага">' + ICO('back', 16) + ' Байгууллагууд</a>' +
+      '<select class="orgsel" id="orgSel" title="Байгууллага солих">' + orgs.map(function (o) { return '<option value="' + esc(o.id) + '"' + (o.id === window.FB.org.id ? ' selected' : '') + '>' + esc(o.name || '') + (o.regNo ? ' (' + esc(o.regNo) + ')' : '') + '</option>'; }).join('') + '</select>' + topL;
+    $('#app').classList.add('fb');
     if (window.FB.role() === 'viewer') chips += '<span class="chip warn" title="Засах эрхийг эзэмшигч өгнө">👁 Зөвхөн харах</span>';
     var ss = window.FB.subState ? window.FB.subState() : { ok: true };
     if (!ss.ok) chips += '<a class="chip err link" href="./#billing" title="Өгөгдөл хадгалагдсан, зөвхөн харах горим">⛔ ' + (ss.suspended ? 'Эрх хаагдсан' : 'Эрхийн хугацаа дууссан') + ' — зөвхөн харах</a>';
     else if (ss.trial) chips += '<a class="chip info link" href="./#billing">🧪 Туршилт: ' + Math.max(ss.days, 0) + ' хоног</a>';
     else if (!ss.unlimited && !ss.legacy && ss.days <= 7) chips += '<a class="chip warn link" href="./#billing">⏰ Эрх ' + ss.days + ' хоногт дуусна</a>';
-    chips = '<a class="chip gray link" href="./" title="Бүх байгууллага (самбар)">🏢 Байгууллагууд</a>' + chips;
   } else if (ENV === 'local' && window.LSTORE) {
     var li = window.LSTORE.info();
     if (li.dirState === 'granted') chips += '<span class="chip ok link" data-go="settings?tab=data" title="Сүүлд хадгалсан: ' + esc(li.lastDisk) + '">📁 ' + esc(li.dir) + ' — хадгалагдсан</span>';
@@ -168,8 +201,11 @@ function renderShell() {
     else chips += '<span class="chip ' + (li.fsApi ? 'warn' : 'info') + ' link" data-go="settings?tab=data">💾 Компьютерт хадгалагдсан' + (li.fsApi ? ' · хавтас сонгох' : '') + '</span>';
   } else if (window.STORAGE_MODE === 'local') chips += '<span class="chip warn" title="' + esc(window.STORAGE_NOTE || '') + '">💾 Зөвхөн энэ хөтөчид</span>';
   else if (window.STORAGE_MODE === 'db') chips += '<span class="chip ok" title="Өгөгдөл байнга хадгалагдаж, хуваалцсан хүмүүст шууд харагдана">☁ Хадгалагдсан</span>';
-  chips += '<span class="chip gray" title="Нэвтэрсэн хэрэглэгч">👤 ' + esc(window.ME_NAME || (window.WEB_MODE ? 'Хэрэглэгч' : d.user) || '') + '</span>';
+  if (ENV !== 'firebase') chips += '<span class="chip gray" title="Нэвтэрсэн хэрэглэгч">👤 ' + esc(window.ME_NAME || (window.WEB_MODE ? 'Хэрэглэгч' : d.user) || '') + '</span>';
   $('#chips').innerHTML = chips;
+  $('#topL').innerHTML = topL;
+  var os = $('#orgSel'); if (os) os.onchange = function () { if (window.SAAS) window.SAAS.openOrg(this.value); };
+  var ct = $('#calcTop'); if (ct && !ct.dataset.b) { ct.dataset.b = 1; ct.onclick = function () { $('#calcBtn').click(); }; }
   if ($('#chipRe')) $('#chipRe').onclick = function () { window.LSTORE.reconnect().then(function (r) { if (r === 'loaded') api('load').then(function (dd) { S.data = dd; recompute(); render(); }); else renderShell(); if (r) toast('Хавтастай холбогдлоо', 's'); }); };
 }
 
@@ -326,20 +362,25 @@ VIEWS.dash = function (el) {
   var nm = k.revenue ? k.netProfit / k.revenue : 0, gm = k.revenue ? k.grossProfit / k.revenue : 0;
   var pnm = k.pRevenue ? k.pNet / k.pRevenue : 0, pgm = k.pRevenue ? k.pGross / k.pRevenue : 0;
   var ocr = r.bs.open['2.1.1.13'] ? r.bs.open['1.1.11'] / r.bs.open['2.1.1.13'] : 0, ode = r.bs.open['2.3.9'] ? r.bs.open['2.2'] / r.bs.open['2.3.9'] : 0;
-  var h = page('Самбар', esc(S.data.info.name || '') + ' · ' + (S.data.info.start || '') + ' — ' + (S.data.info.end || ''), '<button class="btn pri" id="dNew">＋ Шинэ бичилт</button>');
-  h += '<div class="sec-t">Орлого, ашиг (ОДТ · тайлант үе)</div><div class="grid g6 mb">' + card('Борлуулалтын орлого', k.revenue, k.pRevenue) + card('Нийт ашиг', k.grossProfit, k.pGross) + card('Татварын өмнөх ашиг', k.pbt, k.pPbt) + card('Цэвэр ашиг', k.netProfit, k.pNet) + card('Цэвэр ашгийн маржин', nm, pnm, true) + card('Нийт ашгийн маржин', gm, pgm, true) + '</div>';
-  h += '<div class="sec-t">Санхүүгийн байдал (СБТ · эцэст / эхэнд)</div><div class="grid g6 mb">' + card('Мөнгө, түүнтэй адилтгах', k.cash, k.oCash) + card('Нийт хөрөнгө', k.assets, k.oAssets) + card('Өр төлбөр', k.liabilities, k.oLiab, false, true) + card('Эздийн өмч', k.equity, k.oEquity) + card('Эргэлтийн харьцаа', k.currentRatio, ocr, 'x') + card('Өр / Өмч', k.debtEquity, ode, 'x') + '</div>';
+  var inf = S.data.info, bad = r.summary.errors;
+  var h = '<div class="banner ' + (bad ? 'err' : 'ok') + '"><span class="bic">' + ICO(bad ? 'alert' : 'check', 22) + '</span><div><b>' + (bad ? '❌ ' + bad + ' алдаа байна — тайлан тэнцээгүй' : '✅ Тайлан тэнцэж байна') + '</b><div class="s">' + esc(inf.name || '') + ' · Тайлант үе: ' + esc(inf.start || '') + ' – ' + esc(inf.end || '') + ' · Журналын мөр: ' + r.rows.length + '</div></div>' +
+    '<button class="btn" data-go="' + (bad ? 'journal?f=error' : 'journal') + '">' + (bad ? 'Алдааг засах' : 'Журнал руу орох') + ' ' + ICO('arrowR', 15) + '</button></div>';
+  var k4 = function (l, v, sub, color) { return '<div class="card"><div class="l">' + l + '</div><div class="v" style="color:' + (color || 'var(--ink)') + '">' + fmt(v) + ' ₮</div><div class="p">' + sub + '</div></div>'; };
+  h += '<div class="kpi4">' + k4('Борлуулалтын орлого', k.revenue, 'Өмнөх үе: ' + fmt(k.pRevenue) + ' ₮') + k4('Цэвэр ашиг (алдагдал)', k.netProfit, 'Өмнөх үе: ' + fmt(k.pNet) + ' ₮', k.netProfit < 0 ? 'var(--err)' : 'var(--ok)') +
+    k4('Мөнгө, түүнтэй адилтгах', k.cash, 'Нийт хөрөнгө: ' + fmt(k.assets) + ' ₮', 'var(--accent)') + k4('Өр төлбөр / Эздийн өмч', k.liabilities, 'Эздийн өмч: ' + fmt(k.equity) + ' ₮') + '</div>';
+  var k5 = function (l, v, p, isX) { return '<div class="card"><div class="l">' + l + '</div><div class="v" style="font-size:20px">' + (isX ? v.toFixed(2) + 'x' : pct(v)) + '</div><div class="p">Өмнөх: ' + (isX ? (+p).toFixed(2) + 'x' : pct(+p)) + '</div></div>'; };
+  h += '<div class="kpi4">' + k5('Нийт ашгийн маржин', gm, pgm) + k5('Цэвэр ашгийн маржин', nm, pnm) + k5('Эргэлтийн харьцаа', k.currentRatio, ocr, true) + k5('Өр / Өмч', k.debtEquity, ode, true) + '</div>';
 
   // Сарын график
   var m = r.monthly, max = Math.max.apply(null, m.map(function (x) { return Math.max(x.income, x.expense, 1); }));
   var W = 640, Hh = 200, bw = W / 12;
   var bars = m.map(function (x, i) {
     var hi = x.income / max * (Hh - 30), he = x.expense / max * (Hh - 30);
-    return '<rect x="' + (i * bw + 8) + '" y="' + (Hh - 20 - hi) + '" width="' + (bw / 2 - 8) + '" height="' + Math.max(hi, 0) + '" fill="#0e7c7b" rx="2"><title>' + monthName(x.month) + ' орлого: ' + fmt(x.income) + '</title></rect>' +
-      '<rect x="' + (i * bw + bw / 2) + '" y="' + (Hh - 20 - he) + '" width="' + (bw / 2 - 8) + '" height="' + Math.max(he, 0) + '" fill="#e0a43a" rx="2"><title>' + monthName(x.month) + ' зардал: ' + fmt(x.expense) + '</title></rect>' +
+    return '<rect x="' + (i * bw + 8) + '" y="' + (Hh - 20 - hi) + '" width="' + (bw / 2 - 8) + '" height="' + Math.max(hi, 0) + '" fill="#6366f1" rx="2"><title>' + monthName(x.month) + ' орлого: ' + fmt(x.income) + '</title></rect>' +
+      '<rect x="' + (i * bw + bw / 2) + '" y="' + (Hh - 20 - he) + '" width="' + (bw / 2 - 8) + '" height="' + Math.max(he, 0) + '" fill="#fbbf24" rx="2"><title>' + monthName(x.month) + ' зардал: ' + fmt(x.expense) + '</title></rect>' +
       '<text x="' + (i * bw + bw / 2) + '" y="' + (Hh - 5) + '" font-size="11" text-anchor="middle" fill="#6b7685">' + x.month + '</text>';
   }).join('');
-  h += '<div class="grid g2 mb"><div class="card"><div class="hd"><h3>Сарын орлого, зардал</h3><div class="legend" style="margin-left:auto"><span><i style="background:#0e7c7b"></i>Орлого</span><span><i style="background:#e0a43a"></i>Зардал</span></div></div><div class="bd"><svg viewBox="0 0 ' + W + ' ' + Hh + '" width="100%" role="img" aria-label="Сарын орлого зардлын график"><line x1="0" x2="' + W + '" y1="' + (Hh - 20) + '" y2="' + (Hh - 20) + '" stroke="#e2e7ee"/>' + bars + '</svg>' +
+  h += '<div class="grid g2 mb"><div class="card"><div class="hd"><h3>Сарын орлого, зардал</h3><div class="legend" style="margin-left:auto"><span><i style="background:#6366f1"></i>Орлого</span><span><i style="background:#fbbf24"></i>Зардал</span></div></div><div class="bd"><svg viewBox="0 0 ' + W + ' ' + Hh + '" width="100%" role="img" aria-label="Сарын орлого зардлын график"><line x1="0" x2="' + W + '" y1="' + (Hh - 20) + '" y2="' + (Hh - 20) + '" stroke="#e2e7ee"/>' + bars + '</svg>' +
     '<div class="tbl-wrap mt" style="max-height:none"><table class="t" id="tMon"><thead><tr><th>Сар</th><th class="num">Орлого</th><th class="num">Зардал</th><th class="num">Ашиг (алдагдал)</th><th class="num">Баримт</th></tr></thead><tbody>' +
     m.filter(function (x) { return x.count; }).map(function (x) { return '<tr class="click" data-go="journal?m=' + x.month + '"><td>' + monthName(x.month) + '</td>' + numCell(x.income) + numCell(x.expense) + numCell(x.profit) + '<td class="num">' + x.docCount + '</td></tr>'; }).join('') +
     '</tbody><tfoot><tr><td>Нийт</td>' + numCell(m.reduce(function (s, x) { return s + x.income; }, 0)) + numCell(m.reduce(function (s, x) { return s + x.expense; }, 0)) + numCell(m.reduce(function (s, x) { return s + x.profit; }, 0)) + '<td class="num">' + m.reduce(function (s, x) { return s + x.docCount; }, 0) + '</td></tr></tfoot></table></div></div></div>';
@@ -358,7 +399,6 @@ VIEWS.dash = function (el) {
       return '<tr class="' + (!c.ok && c.kind !== 'info' ? (c.kind === 'warn' ? 'warn' : 'err') : '') + '"><td>' + (i + 1) + '</td><td>' + esc(c.name) + '</td><td class="num">' + (isCnt ? c.a : fmt(c.a)) + '</td><td class="num">' + (isCnt ? (c.kind === 'info' ? '' : 0) : fmt(c.b)) + '</td><td class="num">' + (isCnt ? (c.kind === 'info' ? '' : c.diff) : fmt(c.diff)) + '</td><td>' + st + '</td><td class="small wrap">' + esc(c.hint) + ' <a data-go="' + c.go + '">→</a></td></tr>';
     }).join('') + '</tbody></table></div></div>';
   el.innerHTML = h;
-  $('#dNew').onclick = function () { openEntry(); };
 };
 
 // ============================================================
