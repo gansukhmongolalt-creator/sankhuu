@@ -272,7 +272,7 @@
     try { firebase.initializeApp(cfg); } catch (e) { reject(new Error('Firebase тохиргоо буруу: ' + e.message + ' — config.js-ийг шалгана уу')); return; }
     FB.auth = firebase.auth(); FB.db = firebase.firestore();
     try { FB.db.enablePersistence({ synchronizeTabs: true }).catch(function () { }); } catch (e) { }
-    FB.auth.getRedirectResult().catch(function (e) { setTimeout(function () { var x = $('#fbErr'); if (x) { x.style.display = 'block'; x.textContent = '⚠ ' + authErr(e); } }, 400); });
+    FB.auth.getRedirectResult().catch(function (e) { setTimeout(function () { if (window.SAAS) { SAAS.toast('⚠ Google нэвтрэлт: ' + authErr(e), 'e'); SAAS.authModal('login'); } }, 600); });
     FB.auth.onAuthStateChanged(function (u) {
       if (FB.started || FB.portal) { if (!u || u.uid !== (FB.user && FB.user.uid)) location.href = location.pathname; return; }
       if (!u) { SAAS.loadConfig().then(function () { SAAS.landing(); }); return; }

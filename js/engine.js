@@ -523,6 +523,9 @@ var Engine = (function () {
     C.push({ name: 'Тайлант үеэс гадуурх мөр', a: out, b: 0, diff: 0, ok: true, kind: 'info', hint: 'Тайланд орохгүй — Ерөнхий мэдээллийн тайлант үеийг шалгана', go: 'journal?f=info' });
     var noLine = (data.accounts || []).filter(function (a) { return !a.bs && !a.is; }).length;
     cnt('СБТ/ОДТ мөргүй данс', noLine, 'Тохиргоо → Дансны төлөвлөгөө', 'accounts');
+    // Орлого, зардлын данс он бүр хаагддаг — эхний үлдэгдэлтэй бол СБТ тэнцэхгүй, ААНОАТ буруу бодогдоно
+    var plOpen = (data.opening || []).filter(function (o) { return isPL(ix.acc[o.code]) && (Math.abs(+o.dt || 0) > EPS || Math.abs(+o.kt || 0) > EPS); });
+    cnt('Эхний үлдэгдэлд орлого/зардлын данс', plOpen.length, plOpen.length ? 'Орлого, зардлын данс эхний үлдэгдэлгүй байна — өмнөх оны ашгийг 53xxx хуримтлагдсан ашигт оруулна. Данс: ' + plOpen.map(function (o) { return o.code; }).join(', ') : 'Орлого, зардлын данс эхний үлдэгдэлгүй', 'opening');
     chk('ААНОАТ: журнал = тооцоо', cit.booked, cit.due, 'Татвар → ААНОАТ хэсгээс бичилтийг нэг товчоор хийнэ', 'cit');
     var neg = tb.rows.filter(function (t) { var a = ix.acc[t.code]; return a && a.type === 'Хөрөнгө' && a.side === 'Дт' && t.close < -EPS; });
     cnt('Хасах үлдэгдэлтэй хөрөнгийн данс', neg.length, neg.length ? 'Данс: ' + neg.map(function (x) { return x.code; }).join(', ') : 'Касс, харилцах, авлагын хасах үлдэгдэл = бичилтийн алдаа', 'tb');

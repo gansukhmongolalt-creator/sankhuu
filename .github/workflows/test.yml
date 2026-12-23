@@ -24,6 +24,8 @@ jobs:
           java-version: 21
       - name: Өгөгдлийн сангийн тест (зэрэг ажиллах)
         run: node tests/store.test.js
+      - name: Нягтлан бодох тооцооны тест (300 санамсаргүй журнал, он хаах)
+        run: node tests/engine.test.js
       - name: Тестийн сан суулгах
         run: npm install --prefix tests --no-audit --no-fund
       - name: Firestore дүрмийн тест (emulator)
