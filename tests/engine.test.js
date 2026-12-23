@@ -49,7 +49,7 @@ for (let t = 0; t < runs; t++) {
 console.log('runs', runs, 'failures', JSON.stringify(fails, null, 1));
 // Эхний үлдэгдэлд орлогын данс → тусгай хяналт улаан гарах ёстой
 const d0 = JSON.parse(JSON.stringify(Object.assign({}, SEED.defaults, SEED.demo)));
-if (E.compute(d0).summary.errors) fails['demo has errors'] = 1;
+{ const rd = E.compute(d0); if (rd.summary.errors) fails['demo has errors'] = 1; if (rd.checks.some(c => !c.ok && c.kind === 'warn')) fails['demo has warnings: ' + rd.checks.filter(c => !c.ok && c.kind === 'warn').map(c => c.name).join(', ')] = 1; }
 d0.opening.push({ code: '11010', dt: 5, kt: 0 }, { code: '61010', dt: 0, kt: 5 });
 if (!E.compute(d0).checks.some(c => /орлого\/зардлын данс/.test(c.name) && !c.ok)) fails['P&L opening not flagged'] = 1;
 if (Object.keys(fails).length) { console.error('FAIL'); process.exit(1); } else console.log('ALL OK');
