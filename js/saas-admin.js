@@ -44,7 +44,9 @@
   SA.billing = function () {
     var u = window.FB.user, cycle = 'MONTHLY';
     SA.page(SA.topBar(SA.headerRight('billing')) + '<div class="sa-wrap" style="padding:26px 20px"><div class="muted">Ачаалж байна…</div></div>'); SA.wireHeader();
+    var tk = SA.tok;
     return Promise.all([SA.reloadSub(), db().collection('payments').where('uid', '==', u.uid).get()]).then(function (r) {
+      if (tk !== SA.tok) return;
       var pays = r[1].docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }).sort(function (a, b) { return tsMs(b.createdAt) - tsMs(a.createdAt); });
       var pending = pays.filter(function (p) { return p.status === 'PENDING'; });
       var sel = (SA.sub && SA.plan(SA.sub.plan) && SA.sub.plan) || ((SA.config.plans || []).filter(function (p) { return p.popular; })[0] || SA.config.plans[0] || {}).code;
@@ -101,15 +103,15 @@
   // АДМИН
   // =========================================================
   var TABS = [
-    ['overview', '📊 Тойм', 'super'], ['payments', '💰 Төлбөр', 'admin'], ['users', '👥 Хэрэглэгчид', 'admin'],
-    ['plans', '📦 Багц, үнэ', 'super'], ['notices', '📢 Мэдэгдэл', 'super'], ['settings', '⚙ Тохиргоо', 'super'], ['log', '📜 Аудит', 'super']
+    ['overview', 'Тойм', 'super', 'reports'], ['payments', 'Төлбөр', 'admin', 'card'], ['users', 'Хэрэглэгчид', 'admin', 'cps'],
+    ['plans', 'Багц, үнэ', 'super', 'layers'], ['notices', 'Мэдэгдэл', 'super', 'bell'], ['settings', 'Тохиргоо', 'super', 'settings'], ['log', 'Аудит', 'super', 'journal']
   ];
   SA.admin = function (tab) {
     var sup = SA.isSuper();
     var tabs = TABS.filter(function (t) { return t[2] === 'admin' || sup; });
     if (!tabs.some(function (t) { return t[0] === tab; })) tab = tabs[0][0];
-    SA.page(SA.topBar(SA.headerRight('admin')) + '<div class="sa-wrap" style="padding:20px 20px 60px"><div class="sa-h" style="margin-top:4px"><h2>🛡 ' + (sup ? 'Супер админ' : 'Хяналтын админ') + '</h2><span class="sa-badge">' + esc(myEmail()) + '</span></div>' +
-      '<div class="sa-tabs">' + tabs.map(function (t) { return '<a data-tab="' + t[0] + '" class="' + (t[0] === tab ? 'on' : '') + '">' + t[1] + '</a>'; }).join('') + '</div><div id="adm"><div class="muted">Ачаалж байна…</div></div></div>');
+    SA.page(SA.topBar(SA.headerRight('admin')) + '<div class="sa-wrap" style="padding:20px 20px 60px"><div class="sa-h" style="margin-top:4px"><h2 style="display:flex;gap:8px;align-items:center">' + SA.I('shield', 22) + (sup ? 'Супер админ' : 'Хяналтын админ') + '</h2><span class="sa-badge">' + esc(myEmail()) + '</span></div>' +
+      '<div class="sa-tabs">' + tabs.map(function (t) { return '<a data-tab="' + t[0] + '" class="' + (t[0] === tab ? 'on' : '') + '" style="display:inline-flex;gap:7px;align-items:center">' + SA.I(t[3], 16) + t[1] + '</a>'; }).join('') + '</div><div id="adm"><div class="muted">Ачаалж байна…</div></div></div>');
     SA.wireHeader();
     $$('[data-tab]').forEach(function (a) { a.onclick = function () { location.hash = '#admin/' + a.dataset.tab; }; });
     var box = $('#adm');
@@ -302,7 +304,7 @@
       var list = r[0].docs.map(function (d) { var x = d.data(); x.id = d.id; return x; }).sort(function (a, b) { return tsMs(b.at) - tsMs(a.at); });
       var users = r[1].docs.map(function (d) { return { uid: d.id, email: d.data().email }; });
       var mail = {}; users.forEach(function (u) { mail[u.uid] = u.email; });
-      box.innerHTML = '<div class="sa-card" style="max-width:640px"><b>📢 Шинэ мэдэгдэл</b><div style="margin-top:10px"><label class="f">Хэнд<select class="inp" id="nTo"><option value="all">Бүх хэрэглэгчид</option>' + users.map(function (u) { return '<option value="' + esc(u.uid) + '">' + esc(u.email) + '</option>'; }).join('') + '</select></label>' +
+      box.innerHTML = '<div class="sa-card" style="max-width:640px"><b>Шинэ мэдэгдэл</b><div style="margin-top:10px"><label class="f">Хэнд<select class="inp" id="nTo"><option value="all">Бүх хэрэглэгчид</option>' + users.map(function (u) { return '<option value="' + esc(u.uid) + '">' + esc(u.email) + '</option>'; }).join('') + '</select></label>' +
         '<label class="f">Гарчиг<input class="inp" id="nT" placeholder="Жишээ: Шинэ боломж нэмэгдлээ"></label><label class="f">Агуулга<textarea class="inp" id="nM" rows="3"></textarea></label><button class="btn pri" id="nSend">Илгээх</button></div></div>' +
         '<div class="sa-h"><h2>Илгээсэн</h2></div>' + (list.length ? '<div class="sa-tw"><table class="sa-t"><thead><tr><th>Огноо</th><th>Хэнд</th><th>Гарчиг / агуулга</th><th>Илгээсэн</th><th></th></tr></thead><tbody>' + list.map(function (n) {
           return '<tr><td>' + dtstr(tsMs(n.at)) + '</td><td>' + (n.to === 'all' ? '<span class="sa-badge acc">Бүгд</span>' : esc(mail[n.to] || n.to)) + '</td><td><b>' + esc(n.title) + '</b><div class="small">' + esc(n.message) + '</div></td><td class="small">' + esc(n.by || '') + '</td><td><a href="javascript:void 0" data-nd="' + esc(n.id) + '">🗑</a></td></tr>';
@@ -318,12 +320,12 @@
   // ---------- Тохиргоо ----------
   function settings(box) {
     var c = SA.config, b = c.bank || {};
-    box.innerHTML = '<div class="sa-g3" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))"><div class="sa-card"><b>🏦 Төлбөр хүлээн авах данс</b><div style="margin-top:10px">' +
+    box.innerHTML = '<div class="sa-g3" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))"><div class="sa-card"><b>Төлбөр хүлээн авах данс</b><div style="margin-top:10px">' +
       '<label class="f">Банк<input class="inp" id="sB" value="' + esc(b.bank_name || '') + '"></label><label class="f">Дансны дугаар<input class="inp" id="sA" value="' + esc(b.account_number || '') + '" placeholder="Жишээ: 5000123456"></label>' +
       '<label class="f">Данс эзэмшигч<input class="inp" id="sH" value="' + esc(b.account_holder || '') + '"></label><label class="f">Заавар<input class="inp" id="sN" value="' + esc(b.note || '') + '"></label></div></div>' +
-      '<div class="sa-card"><b>🏷 Брэнд ба туршилт</b><div style="margin-top:10px"><label class="f">Программын нэр<input class="inp" id="sBr" value="' + esc(c.brand || '') + '"></label><label class="f">Дэд гарчиг<input class="inp" id="sTg" value="' + esc(c.tagline || '') + '"></label>' +
+      '<div class="sa-card"><b>Брэнд ба туршилт</b><div style="margin-top:10px"><label class="f">Программын нэр<input class="inp" id="sBr" value="' + esc(c.brand || '') + '"></label><label class="f">Дэд гарчиг<input class="inp" id="sTg" value="' + esc(c.tagline || '') + '"></label>' +
       '<label class="f">Туршилтын хоног (1–7)<input class="inp" id="sTd" type="number" min="1" max="7" value="' + (+c.trialDays || 7) + '"></label></div></div>' +
-      '<div class="sa-card"><b>🛡 Хяналтын админууд</b><p class="small muted">Төлбөр батлах, эрх сунгах/хаах эрхтэй. Супер админ: gansukhmongolalt@gmail.com</p>' + ((SA.admins.control || []).length ? SA.admins.control.map(function (e) { return '<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line2)"><span class="grow">' + esc(e) + '</span><a href="javascript:void 0" data-rmadm="' + esc(e) + '">Хасах</a></div>'; }).join('') : '<p class="small muted">Алга</p>') +
+      '<div class="sa-card"><b>Хяналтын админууд</b><p class="small muted">Төлбөр батлах, эрх сунгах/хаах эрхтэй. Супер админ: gansukhmongolalt@gmail.com</p>' + ((SA.admins.control || []).length ? SA.admins.control.map(function (e) { return '<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line2)"><span class="grow">' + esc(e) + '</span><a href="javascript:void 0" data-rmadm="' + esc(e) + '">Хасах</a></div>'; }).join('') : '<p class="small muted">Алга</p>') +
       '<div class="row" style="margin-top:10px;gap:6px"><input class="inp grow" id="sAd" placeholder="admin@gmail.com"><button class="btn" id="sAdB">Нэмэх</button></div></div></div>' +
       '<div class="row" style="margin-top:14px"><button class="btn pri" id="sSave">Хадгалах</button></div>';
     $('#sSave', box).onclick = function () {
